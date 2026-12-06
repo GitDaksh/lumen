@@ -1,0 +1,2204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111113">
+<meta name="description" content="Lumen sends files between two devices using nothing but light. One screen strobes coded patterns; the other device's camera rebuilds the file.">
+<title>Lumen — files through light</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap">
+<style>
+/* VOICE   cinematic and exact: a darkroom where light carries data
+   IDEA    a camera aperture: screens open and close like an iris, and data is the only colour in the room
+   PICTURE the live strobing code card, broadcasting a real hidden message, with god-rays behind it
+   COLOUR  soft charcoal and bone white; red, cyan and RGB appear only as data light
+   TYPE    Playfair Display for voice, IBM Plex Mono for instruments; full-bleed instrument screens for send and receive */
+:root{--bg:#111113;--ink:#ecebe8;--mute:#908f95;--dim:#56555b;--line:rgba(236,235,232,.1);--line2:rgba(236,235,232,.22);--red:#ff3d3d;--cyan:#2ef2ff;--serif:'Playfair Display',Georgia,'Times New Roman',serif;--mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ease:cubic-bezier(.2,.8,.2,1);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--mono);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#bg,#fx,#iris{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#bg{z-index:0}#bg.nogl{background:radial-gradient(60% 50% at 50% 34%,#2b2b30,#111113 70%)}
+#grain{position:fixed;inset:-120px;z-index:1;pointer-events:none;opacity:.05;animation:grain 1.1s steps(6) infinite}
+@keyframes grain{0%,100%{transform:translate(0,0)}20%{transform:translate(-40px,25px)}40%{transform:translate(30px,-35px)}60%{transform:translate(-20px,45px)}80%{transform:translate(40px,10px)}}
+#fx{z-index:40}#iris{z-index:60}
+#flash{position:fixed;inset:0;z-index:55;background:#fff;opacity:0;pointer-events:none}
+#flash.go{animation:flash .9s ease-out}
+@keyframes flash{0%{opacity:0}12%{opacity:.85}100%{opacity:0}}
+.view{position:fixed;inset:0;z-index:2;display:none;overflow-x:hidden;overflow-y:auto}
+.view.on{display:block}
+.view.dark{background:#0b0b0c;overflow:hidden}
+.btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:13px 20px;border:1px solid var(--line2);border-radius:10px;background:rgba(236,235,232,.04);font:500 14px/1.2 var(--mono);text-decoration:none;cursor:pointer;transition:background .25s,border-color .25s,transform .25s var(--ease),opacity .25s;-webkit-tap-highlight-color:transparent}
+.btn:hover{background:rgba(236,235,232,.1);border-color:rgba(236,235,232,.4)}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible,.prof:focus-visible,.drop:focus-within,.linkish:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.btn.primary{background:var(--ink);color:#111113;border-color:var(--ink)}
+.btn.primary:hover{background:#fff}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:44px;padding:9px 14px;font-size:13px}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.btn svg{width:18px;height:18px;flex:none}
+.linkish{background:none;border:0;padding:10px;color:var(--mute);font-size:13px;text-decoration:underline;text-decoration-color:rgba(236,235,232,.25);text-underline-offset:5px;cursor:pointer}
+.linkish:hover{color:var(--ink)}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(14px + env(safe-area-inset-top)) max(20px,4vw) 14px}
+.mark{display:inline-flex;align-items:center;gap:10px;font:italic 500 23px/1 var(--serif);text-decoration:none}
+.mark i{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 14px 3px rgba(255,255,255,.55)}
+.bar-link{font-size:13px;color:var(--mute);text-decoration:none;padding:10px 0}
+.bar-link:hover{color:var(--ink)}
+.codebox{display:grid;place-items:center}
+.codebox canvas{display:block;border-radius:3px;image-rendering:crisp-edges;image-rendering:pixelated}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="grain" aria-hidden="true"></div>
+
+<!-- ═════════ HOME ═════════ -->
+<style>
+.hero{min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px max(20px,5vw) 56px;text-align:center}
+.hero-stage{display:flex;flex-direction:column;align-items:center;margin-bottom:clamp(22px,4.5vh,44px);perspective:1100px}
+.lightbox{position:relative;transform-style:preserve-3d;will-change:transform;cursor:pointer;animation:float 7s ease-in-out infinite}
+@keyframes float{0%,100%{translate:0 0}50%{translate:0 -8px}}
+.lightbox::before{content:'';position:absolute;inset:-22%;border-radius:40%;background:radial-gradient(closest-side,rgba(255,255,255,.2),rgba(255,255,255,0));filter:blur(20px);transform:translateZ(-60px);animation:breathe 4.5s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.75}50%{opacity:1}}
+#hero-box{width:clamp(200px,min(34vh,70vw),340px);aspect-ratio:1}
+#hero-box canvas{box-shadow:0 0 0 1px rgba(255,255,255,.14),0 40px 90px -30px rgba(0,0,0,.9),0 0 70px rgba(255,255,255,.09)}
+.lightbox.paused canvas{filter:grayscale(1) brightness(.75)}
+.caption{display:flex;align-items:center;gap:10px;max-width:470px;margin:14px 0 0;font-size:13px;line-height:1.5;color:var(--mute);text-align:left}
+.live{flex:none;width:8px;height:8px;border-radius:50%;background:var(--red);animation:live 1.5s infinite}
+@keyframes live{0%{box-shadow:0 0 0 0 rgba(255,61,61,.55)}100%{box-shadow:0 0 0 10px rgba(255,61,61,0)}}
+.title{margin:0 0 18px;font:400 clamp(40px,6vw,72px)/1.03 var(--serif);letter-spacing:-.01em;text-wrap:balance}
+.title em{font-style:italic}
+.lede{max-width:590px;margin:0 auto 30px;color:var(--mute);font-size:14.5px;line-height:1.75;text-wrap:pretty}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.cta .btn{min-width:180px}
+.hero .linkish{margin-top:20px}
+</style>
+<section class="view on" id="v-home" aria-label="Lumen">
+  <header class="bar"><a class="mark" href="#" id="home-mark"><i></i>Lumen</a><a class="bar-link" href="#how" id="how-link">How it works</a></header>
+  <div class="hero">
+    <div class="hero-stage">
+      <div class="lightbox" id="lightbox" title="Click to pause the broadcast"><div class="codebox" id="hero-box"><canvas id="hero-code" aria-label="A live Lumen code broadcasting a hidden message"></canvas></div></div>
+      <p class="caption"><span class="live" aria-hidden="true"></span><span>Live: this card is broadcasting a hidden message. Open Receive on a phone and point it here.</span></p>
+    </div>
+    <h1 class="title">Send files <em>through light.</em></h1>
+    <p class="lede">No Wi-Fi. No Bluetooth. No cables. No server. One screen strobes coded light; the other device's camera catches it and rebuilds the file, byte for byte.</p>
+    <div class="cta">
+      <button class="btn primary" id="go-send">Send a file<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+      <button class="btn" id="go-recv">Receive<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/></svg></button>
+    </div>
+    <button class="linkish" id="go-mirror">Only one device? Try it with a mirror</button>
+  </div>
+
+<style>
+.how{padding:clamp(56px,8vw,112px) max(20px,5vw) 40px;border-top:1px solid var(--line);background:linear-gradient(rgba(17,17,19,0),rgba(17,17,19,.9) 160px)}
+.how-in{max-width:1160px;margin:0 auto}
+.how h2{margin:0 0 14px;font:400 clamp(32px,4.2vw,50px)/1.05 var(--serif);text-wrap:balance}
+.how .sub{max-width:660px;margin:0 0 48px;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.step{padding:22px;border:1px solid var(--line);border-radius:14px;background:rgba(236,235,232,.02)}
+.step svg{display:block;width:100%;height:150px;margin-bottom:18px;color:var(--ink)}
+.step h3{margin:0 0 8px;font:italic 400 24px/1.2 var(--serif)}
+.step p{margin:0;color:var(--mute);font-size:14px;line-height:1.65}
+.specs-wrap{margin-top:46px;overflow-x:auto}
+.specs{width:100%;min-width:560px;border-collapse:collapse;font-size:13.5px}
+.specs th,.specs td{padding:13px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.specs th{font-weight:400;color:var(--mute)}
+.specs .n{text-align:right;font-variant-numeric:tabular-nums}
+.specs td:first-child{font:italic 400 18px/1 var(--serif)}
+.foot{max-width:1160px;margin:0 auto;padding:36px 0 calc(32px + env(safe-area-inset-bottom));color:var(--dim);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media (max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+  <section class="how" id="how">
+    <div class="how-in">
+      <h2>A file, turned into weather made of light.</h2>
+      <p class="sub">Every frame is a grid of coloured cells. The receiver doesn't need every frame, and it doesn't need them in order. It just needs enough of them.</p>
+      <div class="steps">
+        <article class="step"><svg id="ill-a" viewBox="0 0 300 150" aria-hidden="true"></svg><h3>The file is shattered</h3><p>It's cut into blocks, then mixed into an endless fountain of random XOR combinations. Any set of packets slightly larger than the file rebuilds it. A frame the camera missed costs nothing.</p></article>
+        <article class="step"><svg id="ill-b" viewBox="0 0 300 150" aria-hidden="true"></svg><h3>The screen strobes</h3><p>Each frame packs up to 3 bits per cell in red, green and blue channels, wrapped in Reed–Solomon codes that repair up to 12% damaged bytes per packet. Four bullseyes mark the corners.</p></article>
+        <article class="step"><svg id="ill-c" viewBox="0 0 300 150" aria-hidden="true"></svg><h3>The camera catches it</h3><p>The receiver finds the bullseyes, solves the perspective, samples every cell and runs Gaussian elimination on whatever arrives. When enough has landed, the file reappears and is verified.</p></article>
+      </div>
+      <div class="specs-wrap"><table class="specs"><thead><tr><th>Mode</th><th>Grid</th><th>Light</th><th>Strobe</th><th class="n">Per frame</th><th class="n">Peak speed</th></tr></thead><tbody id="specs"></tbody></table></div>
+    </div>
+    <footer class="foot"><span>Nothing leaves your devices except photons. Once loaded, Lumen works offline.</span><span>Lumen v1</span></footer>
+  </section>
+</section>
+
+<!-- ═════════ SEND ═════════ -->
+<style>
+.bar-title{font:italic 400 26px/1 var(--serif)}
+.send-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;max-width:1120px;margin:0 auto;padding:6px max(20px,4vw) calc(40px + env(safe-area-inset-bottom))}
+.panel{padding:clamp(18px,2.4vw,26px);border:1px solid var(--line);border-radius:16px;background:rgba(19,19,22,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.h2{margin:0 0 18px;font:400 clamp(26px,3vw,32px)/1.1 var(--serif)}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:250px;padding:26px;border:1px dashed rgba(236,235,232,.25);border-radius:12px;text-align:center;cursor:pointer;overflow:hidden;transition:border-color .3s,background .3s}
+.drop:hover,.drop.over{border-color:rgba(236,235,232,.65);background:rgba(236,235,232,.03)}
+.drop.over::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.09) 50%,transparent 65%);animation:sweep 1.1s linear infinite}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.drop svg{width:54px;height:54px;color:var(--ink);opacity:.85;transition:transform .6s var(--ease)}
+.drop:hover svg{transform:rotate(60deg)}
+.drop b{font:400 22px/1.2 var(--serif)}
+.drop span{color:var(--mute);font-size:13px}
+.or{display:flex;align-items:center;gap:14px;margin:16px 0;color:var(--dim);font-size:13px}
+.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
+.composer textarea{display:block;width:100%;min-height:150px;padding:14px;border:1px solid var(--line2);border-radius:10px;background:rgba(0,0,0,.25);font-size:16px;line-height:1.6;resize:vertical}
+.composer textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
+.row small{color:var(--mute);font-size:13px}
+.filecard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:16px;border:1px solid rgba(236,235,232,.45);border-radius:12px;background:rgba(236,235,232,.04)}
+.filecard.dissolve{animation:dissolve .7s var(--ease) forwards}
+@keyframes dissolve{to{opacity:0;filter:blur(8px) brightness(2);transform:scale(.94)}}
+.fc-ico{width:52px;height:64px;display:grid;place-items:center;border-radius:6px;background:rgba(236,235,232,.08);overflow:hidden;font-size:11px;color:var(--mute);text-transform:lowercase}
+.fc-ico img{width:100%;height:100%;object-fit:cover}
+.fc-meta strong{display:block;font:400 19px/1.25 var(--serif);overflow-wrap:anywhere}
+.fc-meta span{display:block;margin-top:4px;color:var(--mute);font-size:13px}
+.pv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+#pv-box{width:clamp(150px,15vw,200px);aspect-ratio:1}
+#pv-box canvas{box-shadow:0 0 0 1px rgba(255,255,255,.12),0 0 50px rgba(255,255,255,.08)}
+.pv dl{display:grid;gap:10px;margin:0;font-size:13px}
+.pv dt{color:var(--dim)}.pv dd{margin:2px 0 0;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pv-cap{grid-column:1/-1;margin:0;color:var(--dim);font-size:13px}
+.big-prev{margin-top:16px;border-radius:10px;overflow:hidden;max-height:240px;display:grid;place-items:center;background:rgba(0,0,0,.25)}
+.big-prev img{display:block;max-width:100%;max-height:240px;object-fit:contain}
+.big-prev q{display:block;padding:18px 20px;font:italic 400 21px/1.45 var(--serif);quotes:none;overflow-wrap:anywhere}
+@media (max-width:560px){.pv{grid-template-columns:minmax(0,1fr)}#pv-box{width:min(70vw,240px);margin:0 auto}}
+.profiles{display:grid;gap:8px}
+.prof{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:transparent;text-align:left;cursor:pointer;transition:border-color .2s,background .2s}
+.prof:hover{border-color:var(--line2)}
+.prof[aria-checked=true]{border-color:rgba(236,235,232,.75);background:rgba(236,235,232,.05)}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);width:30px;height:30px;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.prof b{display:block;font:400 19px/1.15 var(--serif)}
+.prof small{display:block;margin-top:2px;color:var(--mute);font-size:13px;line-height:1.4}
+.spd{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.strobe{margin:22px 0 0}
+.strobe label{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.strobe output{color:var(--ink)}
+input[type=range]{width:100%;height:44px;margin:0;background:transparent;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line2)}
+input[type=range]::-moz-range-track{height:2px;background:var(--line2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-8px;border-radius:4px;background:var(--ink);border:0}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:4px;background:var(--ink);border:0}
+input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hint{margin:4px 0 0;color:var(--dim);font-size:13px}
+.est{margin:20px 0 16px;padding:14px 16px;border-radius:10px;background:rgba(0,0,0,.28);font-size:13.5px;color:var(--mute);line-height:1.6}
+.est b{color:var(--ink);font-weight:500}
+.est.warn{box-shadow:inset 3px 0 0 var(--red)}
+.btn.wide{width:100%}
+.note{margin:12px 0 0;color:var(--dim);font-size:13px;line-height:1.55}
+@media (max-width:860px){.send-grid{grid-template-columns:minmax(0,1fr)}.drop{min-height:190px}}
+</style>
+<section class="view" id="v-send" aria-label="Send">
+  <header class="bar"><button class="btn ghost sm" data-go="home">← Back</button><span class="bar-title">Send</span><span style="width:80px"></span></header>
+  <div class="send-grid">
+    <div class="panel">
+      <h2 class="h2">What should travel?</h2>
+      <div id="pick">
+        <label class="drop" id="drop">
+          <input type="file" id="file" hidden>
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="32" cy="32" r="26"/><path d="M32 6 41 30M58 32 34 41M32 58 23 34M6 32 30 23M50.4 13.6 41.7 37.6M50.4 50.4 26.4 41.7M13.6 50.4 22.3 26.4M13.6 13.6 37.6 22.3"/></svg>
+          <b>Drop a file, or choose one</b>
+          <span>Photos, PDFs, notes. Under 1 MB works best.</span>
+        </label>
+        <div class="or">or</div>
+        <div class="composer">
+          <textarea id="msg" maxlength="4000" placeholder="Write a message to send by light…"></textarea>
+          <div class="row"><small id="msg-n">0 / 4000</small><button class="btn sm" id="use-msg" disabled>Send this message</button></div>
+        </div>
+      </div>
+      <div id="chosen" hidden>
+        <div class="filecard" id="filecard">
+          <div class="fc-ico" id="fc-ico"></div>
+          <div class="fc-meta"><strong id="fc-name"></strong><span id="fc-sub"></span></div>
+          <button class="btn ghost sm" id="fc-change">Change</button>
+        </div>
+        <div class="big-prev" id="big-prev"></div>
+        <div class="pv">
+          <div class="codebox" id="pv-box"><canvas id="pv-code" aria-label="Preview of the light pattern"></canvas></div>
+          <dl>
+            <div><dt>Fingerprint (SHA-256)</dt><dd id="pv-sha">—</dd></div>
+            <div><dt>On the wire</dt><dd id="pv-wire">—</dd></div>
+            <div><dt>Each frame</dt><dd id="pv-frame">—</dd></div>
+          </dl>
+          <p class="pv-cap" id="pv-cap">The light this file becomes, slowed down.</p>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 class="h2">How fast?</h2>
+      <div class="profiles" id="profiles" role="radiogroup" aria-label="Transfer mode"></div>
+      <div class="strobe">
+        <label for="fps"><span>Strobe</span><span><output id="fps-out">10</output> frames/s</span></label>
+        <input type="range" id="fps" min="4" max="20" step="1" value="10">
+        <p class="hint">Faster than the camera can follow just wastes frames. 10–15 suits most phones.</p>
+      </div>
+      <div class="est" id="est">Pick a file or write a message.</div>
+      <button class="btn primary wide" id="start" disabled>Start emitting</button>
+      <p class="note">The transmitting screen strobes rapidly. If flashing light bothers you, look away from it while it runs.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ TRANSMIT ═════════ -->
+<style>
+#v-tx.on{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:calc(10px + env(safe-area-inset-top)) max(14px,3vw) 10px;font-size:13px;color:var(--mute)}
+.hud strong{color:var(--ink);font-weight:500}
+.hud-file{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.35}
+.hud-file strong{font:400 17px/1.25 var(--serif);max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx-stage{position:relative;display:grid;place-items:center;min-height:0}
+#tx-box{width:min(calc(100vw - 28px),calc(100vh - 200px));width:min(calc(100vw - 28px),calc(100dvh - 200px));aspect-ratio:1}
+#tx-box canvas{box-shadow:0 0 0 1px rgba(255,255,255,.1),0 0 140px rgba(255,255,255,.12)}
+#v-tx{background:transparent}
+.boot canvas{animation:boot 1s var(--ease) both}
+@keyframes boot{0%{transform:scale(.62,.006);filter:brightness(4)}45%{transform:scale(1,.006);filter:brightness(4)}100%{transform:none;filter:none}}
+.tx-bottom{flex-direction:column;align-items:stretch;gap:10px;padding:10px max(14px,3vw) calc(12px + env(safe-area-inset-bottom))}
+.tx-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;font-variant-numeric:tabular-nums}
+.meter{height:2px;background:rgba(236,235,232,.12);border-radius:2px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--ink) 50%,var(--cyan));transition:width .3s linear}
+.tx-ctrl{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.tx-ctrl output{min-width:70px;text-align:center;color:var(--ink)}
+.tip{margin:0;text-align:center;color:var(--dim);font-size:13px}
+@media (orientation:portrait){#tx-box{width:min(calc(100vw - 20px),calc(100vh - 300px));width:min(calc(100vw - 20px),calc(100dvh - 300px))}}
+</style>
+<section class="view dark" id="v-tx" aria-label="Transmitting">
+  <div class="hud">
+    <button class="btn ghost sm" id="tx-stop">← Stop</button>
+    <div class="hud-file"><strong id="tx-name">—</strong><span id="tx-sub"></span></div>
+    <span id="tx-mode" style="min-width:80px;text-align:right"></span>
+  </div>
+  <div class="tx-stage"><div class="codebox" id="tx-box"><canvas id="tx-code" aria-label="Transmitting code"></canvas></div></div>
+  <div class="hud tx-bottom">
+    <div class="tx-stats"><span>Frame <strong id="tx-frame">0</strong></span><span>Packets sent <strong id="tx-pkt">0</strong> · a receiver needs <strong id="tx-k">0</strong></span><span>Elapsed <strong id="tx-time">0:00</strong></span></div>
+    <div class="meter" title="Packets emitted compared to what a receiver needs"><i id="tx-cov"></i></div>
+    <div class="tx-ctrl">
+      <button class="btn ghost sm" id="tx-pause">Pause</button>
+      <button class="btn ghost sm" id="tx-slow" aria-label="Slower strobe">−</button><output id="tx-fps">10 fps</output><button class="btn ghost sm" id="tx-fast" aria-label="Faster strobe">+</button>
+      <button class="btn ghost sm" id="tx-full">Fullscreen</button>
+    </div>
+    <p class="tip">Brightness up. Hold the camera 20–40 cm away so the code fills most of its view.</p>
+  </div>
+</section>
+
+<!-- ═════════ RECEIVE ═════════ -->
+<style>
+.stage{position:absolute;inset:0;overflow:hidden;background:#000}
+.cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam.gray{filter:grayscale(1) contrast(1.12) brightness(.72)}
+.cam.pop{clip-path:polygon(0 0,0 0,0 0);opacity:0;filter:saturate(1.4) contrast(1.06)}
+.mirrored .cam{transform:scaleX(-1)}
+.ov{position:absolute;inset:0;width:100%;height:100%}
+.rx-top{position:absolute;inset:0 0 auto;z-index:3;background:linear-gradient(rgba(0,0,0,.6),transparent)}
+.status{flex:1;margin:0;text-align:center;font:italic 400 clamp(19px,2.4vw,27px)/1.2 var(--serif);color:var(--ink);text-shadow:0 1px 14px rgba(0,0,0,.7)}
+.rx-tools{display:flex;gap:8px}
+.btn.on{background:var(--ink);color:#111113}
+.rx-panel{position:absolute;z-index:3;left:max(14px,3vw);right:max(14px,3vw);bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr) auto;align-items:center;gap:14px 22px;padding:16px 20px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(13,13,15,.62);-webkit-backdrop-filter:blur(18px) saturate(.3);backdrop-filter:blur(18px) saturate(.3)}
+.pct{font:400 clamp(42px,5.5vw,62px)/1 var(--serif);font-variant-numeric:tabular-nums;min-width:2.4ch}
+.pct small{font-size:.45em;color:var(--mute);margin-left:2px}
+.what strong{display:block;font:400 18px/1.3 var(--serif);overflow-wrap:anywhere}
+.what span{display:block;margin-top:2px;color:var(--mute);font-size:13px;line-height:1.45}
+#rx-tiles{display:block;width:100%;height:58px}
+.stats{display:grid;grid-template-columns:repeat(3,auto);gap:4px 18px;margin:0;font-size:13px}
+.stats dt{color:var(--dim)}.stats dd{margin:0;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.panel-err{position:absolute;z-index:4;inset:0;display:grid;place-items:center;padding:24px;background:rgba(11,11,12,.92)}
+.panel-err>div{max-width:460px;text-align:center}
+.panel-err h2{margin:0 0 12px;font:400 32px/1.1 var(--serif)}
+.panel-err p{margin:0 0 22px;color:var(--mute);line-height:1.7}
+@media (max-width:760px){.rx-panel{grid-template-columns:auto minmax(0,1fr);padding:14px}#rx-tiles,.stats{grid-column:1/-1}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<section class="view dark" id="v-rx" aria-label="Receive">
+  <div class="stage" id="rx-stage"><video class="cam gray" playsinline muted></video><video class="cam pop" playsinline muted></video><canvas class="ov"></canvas></div>
+  <div class="hud rx-top">
+    <button class="btn ghost sm" data-go="home">← Back</button>
+    <p class="status" id="rx-status" aria-live="polite">Waking the camera</p>
+    <div class="rx-tools"><button class="btn ghost sm" id="rx-xray" aria-pressed="false" title="Show what the decoder samples">X-ray</button><button class="btn ghost sm" id="rx-flip" hidden title="Switch camera">Flip</button></div>
+  </div>
+  <div class="rx-panel">
+    <div class="pct"><span id="rx-pct">0</span><small>%</small></div>
+    <div class="what"><strong id="rx-name">Waiting for light</strong><span id="rx-sub">Point the camera at a Lumen screen</span></div>
+    <canvas id="rx-tiles" aria-label="Rebuilt blocks"></canvas>
+    <dl class="stats"><div><dt>Speed</dt><dd id="rx-speed">—</dd></div><div><dt>Packets</dt><dd id="rx-pk">—</dd></div><div><dt>Left</dt><dd id="rx-eta">—</dd></div></dl>
+  </div>
+  <div class="panel-err" id="rx-err" hidden><div><h2 id="rx-err-t">Camera unavailable</h2><p id="rx-err-m"></p><button class="btn" id="rx-retry">Try again</button></div></div>
+</section>
+
+<!-- ═════════ DONE ═════════ -->
+<style>
+.done{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(40px + env(safe-area-inset-top)) max(20px,5vw) calc(40px + env(safe-area-inset-bottom));text-align:center}
+.kicker{margin:0;color:var(--mute);font-size:13px;display:flex;align-items:center;gap:10px}
+.kicker::before,.kicker::after{content:'';width:28px;height:1px;background:var(--line2)}
+.preview{margin:22px 0 24px;max-width:min(620px,92vw)}
+.preview img{display:block;max-width:100%;max-height:48vh;border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 40px 100px -30px rgba(0,0,0,.95)}
+.preview blockquote{margin:0;font:italic 400 clamp(24px,3.4vw,38px)/1.3 var(--serif);text-wrap:balance;overflow-wrap:anywhere}
+.preview pre{max-height:44vh;overflow:auto;margin:0;padding:18px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.3);text-align:left;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.glyph{position:relative;width:120px;height:150px;margin:0 auto;border:1px solid var(--line2);border-radius:8px;background:linear-gradient(160deg,rgba(236,235,232,.08),rgba(236,235,232,.02));display:grid;place-items:center;font-size:15px;letter-spacing:.04em}
+.glyph::before{content:'';position:absolute;top:-1px;right:-1px;width:28px;height:28px;background:linear-gradient(225deg,#0b0b0c 50%,rgba(236,235,232,.25) 50%);border-top-right-radius:8px}
+.dname{margin:0 0 8px;font:400 clamp(28px,4vw,44px)/1.12 var(--serif);overflow-wrap:anywhere;text-wrap:balance}
+.dmeta{margin:0;color:var(--mute);font-size:13.5px}
+.verify{margin:10px 0 26px;font-size:13.5px}
+.verify.ok{color:var(--ink)}.verify.bad{color:var(--red)}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.mat .preview{animation:mat 1.2s var(--ease) both}
+@keyframes mat{0%{opacity:0;transform:scale(.84);filter:blur(16px) brightness(2.4)}55%{opacity:1;filter:blur(0) brightness(1.25)}100%{transform:none;filter:none}}
+.mat .dname{animation:chroma 1.3s var(--ease) .15s both}
+@keyframes chroma{0%{opacity:0;letter-spacing:.18em;text-shadow:-9px 0 rgba(255,61,61,.9),9px 0 rgba(46,242,255,.9)}100%{opacity:1;letter-spacing:normal;text-shadow:0 0 rgba(255,61,61,0),0 0 rgba(46,242,255,0)}}
+.mat .dmeta,.mat .verify,.mat .actions{animation:rise .8s var(--ease) .45s both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+</style>
+<section class="view" id="v-done" aria-label="Received">
+  <div class="done" id="done">
+    <p class="kicker">Received through light</p>
+    <div class="preview" id="d-prev"></div>
+    <h2 class="dname" id="d-name"></h2>
+    <p class="dmeta" id="d-meta"></p>
+    <p class="verify" id="d-verify"></p>
+    <div class="actions">
+      <a class="btn primary" id="d-dl" download>Download</a>
+      <button class="btn" id="d-copy" hidden>Copy text</button>
+      <button class="btn" id="d-share" hidden>Share</button>
+      <button class="btn ghost" id="d-again">Receive another</button>
+    </div>
+    <button class="linkish" data-go="home">Back to start</button>
+  </div>
+</section>
+
+<!-- ═════════ MIRROR ═════════ -->
+<style>
+#v-mirror.on{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.mi-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:center;min-height:0;padding:6px max(14px,3vw) calc(18px + env(safe-area-inset-bottom))}
+.mi-code{display:grid;place-items:center;min-height:0}
+#mi-box{width:min(100%,calc(100vh - 120px));width:min(100%,calc(100dvh - 120px));aspect-ratio:1}
+#mi-box canvas{box-shadow:0 0 0 1px rgba(255,255,255,.1),0 0 110px rgba(255,255,255,.12)}
+.mi-side{display:flex;flex-direction:column;gap:14px}
+.mi-stage{position:relative;inset:auto;aspect-ratio:4/3;border-radius:12px;border:1px solid var(--line)}
+.mi-prog{display:flex;align-items:center;gap:14px;font-variant-numeric:tabular-nums}
+.mi-prog .meter{flex:1}
+.mi-side p{margin:0;color:var(--mute);font-size:13.5px;line-height:1.65}
+@media (max-width:760px),(orientation:portrait){.mi-grid{grid-template-columns:minmax(0,1fr);align-content:start}#mi-box{width:min(100%,52dvh)}.mi-stage{max-height:24dvh}}
+</style>
+<section class="view dark" id="v-mirror" aria-label="Mirror test">
+  <div class="hud"><button class="btn ghost sm" data-go="home">← Back</button><p class="status" id="mi-status">Hold this screen up to a mirror</p><span style="width:80px"></span></div>
+  <div class="mi-grid">
+    <div class="mi-code"><div class="codebox" id="mi-box"><canvas id="mi-code"></canvas></div></div>
+    <div class="mi-side">
+      <div class="stage mi-stage" id="mi-stage"><video class="cam gray" playsinline muted></video><video class="cam pop" playsinline muted></video><canvas class="ov"></canvas></div>
+      <div class="mi-prog"><strong id="mi-pct">0%</strong><div class="meter"><i id="mi-bar"></i></div></div>
+      <p>Face a mirror from 20 to 40 cm away so the code fills the camera's view. This laptop is sending a picture to itself, and the light makes a round trip through the glass. Mirrored images decode fine.</p>
+      <div class="panel-err" id="mi-err" hidden style="position:static;background:none;padding:0"><div><p id="mi-err-m"></p></div></div>
+    </div>
+  </div>
+</section>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="flash" aria-hidden="true"></div>
+<canvas id="iris" aria-hidden="true"></canvas>
+
+<script id="lumen-codec">
+/* ============================================================================
+ * LumenCodec — an optical data link for ordinary screens and cameras.
+ *
+ *   frame  : N×N colour-cell grid, 4 bullseye finders, 2 mono header strips
+ *   inner  : Reed–Solomon GF(256) packets, one fountain symbol per packet
+ *   outer  : systematic random-linear fountain over GF(2) — any ~K symbols
+ *            rebuild the file, in any order, so dropped frames cost nothing
+ *
+ * Pure JS, no dependencies. Runs on the page, in a Worker and in Node.
+ * ========================================================================== */
+function LumenCodec() {
+  'use strict';
+
+  /* ── GF(256), primitive polynomial 0x11d ─────────────────────────────── */
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  {
+    let x = 1;
+    for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  }
+  const gmul = (a, b) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
+  const gdiv = (a, b) => (a ? EXP[LOG[a] + 255 - LOG[b]] : 0);
+
+  /* ── Reed–Solomon, first consecutive root α^0 ───────────────────────── */
+  const GEN = new Map();
+  function rsGen(nsym) {
+    let g = GEN.get(nsym);
+    if (g) return g;
+    g = new Uint8Array([1]);
+    for (let i = 0; i < nsym; i++) {
+      const ng = new Uint8Array(g.length + 1);
+      for (let j = 0; j < g.length; j++) { ng[j] ^= g[j]; ng[j + 1] ^= gmul(g[j], EXP[i]); }
+      g = ng;
+    }
+    GEN.set(nsym, g);
+    return g;
+  }
+  function rsEncode(msg, nsym) {
+    const g = rsGen(nsym), k = msg.length, out = new Uint8Array(k + nsym);
+    out.set(msg);
+    for (let i = 0; i < k; i++) {
+      const c = out[i];
+      if (!c) continue;
+      const lc = LOG[c];
+      for (let j = 1; j <= nsym; j++) if (g[j]) out[i + j] ^= EXP[lc + LOG[g[j]]];
+    }
+    out.set(msg);
+    return out;
+  }
+  function syndromes(cw, nsym, S) {
+    const n = cw.length;
+    let nz = 0;
+    for (let i = 0; i < nsym; i++) {
+      let y = 0;
+      for (let j = 0; j < n; j++) y = (y ? EXP[LOG[y] + i] : 0) ^ cw[j];
+      S[i] = y; nz |= y;
+    }
+    return nz;
+  }
+  /** Corrects cw in place. Returns number of corrected bytes, or -1. */
+  function rsDecode(cw, nsym) {
+    const n = cw.length, S = new Uint8Array(nsym);
+    if (!syndromes(cw, nsym, S)) return 0;
+    // Berlekamp–Massey → error locator Λ (lowest degree first)
+    const C = new Uint8Array(nsym + 1);
+    let Bp = new Uint8Array(nsym + 1);
+    C[0] = 1; Bp[0] = 1;
+    let L = 0, m = 1, b = 1;
+    for (let r = 0; r < nsym; r++) {
+      let d = S[r];
+      for (let i = 1; i <= L; i++) if (C[i] && S[r - i]) d ^= EXP[LOG[C[i]] + LOG[S[r - i]]];
+      if (!d) { m++; continue; }
+      const lc = LOG[gdiv(d, b)];
+      if (2 * L <= r) {
+        const T = C.slice();
+        for (let i = 0; i + m <= nsym; i++) if (Bp[i]) C[i + m] ^= EXP[lc + LOG[Bp[i]]];
+        L = r + 1 - L; Bp = T; b = d; m = 1;
+      } else {
+        for (let i = 0; i + m <= nsym; i++) if (Bp[i]) C[i + m] ^= EXP[lc + LOG[Bp[i]]];
+        m++;
+      }
+    }
+    if (2 * L > nsym || !C[L]) return -1;
+    // Chien search
+    const pos = [];
+    for (let j = 0; j < n; j++) {
+      const li = (255 - ((n - 1 - j) % 255)) % 255;
+      let v = C[L];
+      for (let i = L - 1; i >= 0; i--) v = (v ? EXP[LOG[v] + li] : 0) ^ C[i];
+      if (!v) { if (pos.length === L) return -1; pos.push(j); }
+    }
+    if (pos.length !== L) return -1;
+    // Forney
+    const Om = new Uint8Array(nsym);
+    for (let i = 0; i < nsym; i++) {
+      let v = 0;
+      for (let k = 0; k <= L && k <= i; k++) if (C[k] && S[i - k]) v ^= EXP[LOG[C[k]] + LOG[S[i - k]]];
+      Om[i] = v;
+    }
+    for (const j of pos) {
+      const e = (n - 1 - j) % 255, li = (255 - e) % 255;
+      let om = 0;
+      for (let i = nsym - 1; i >= 0; i--) om = (om ? EXP[LOG[om] + li] : 0) ^ Om[i];
+      let dl = 0;
+      for (let i = 1; i <= L; i += 2) if (C[i]) dl ^= EXP[(LOG[C[i]] + li * (i - 1)) % 255];
+      if (!dl) return -1;
+      cw[j] ^= gmul(EXP[e], gdiv(om, dl));
+    }
+    return syndromes(cw, nsym, S) ? -1 : L;
+  }
+
+  /* ── CRC32, PRNG ─────────────────────────────────────────────────────── */
+  const CRC = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; }
+  function crc32(buf, prev) {
+    let c = prev === undefined ? 0xffffffff : (prev ^ 0xffffffff) >>> 0;
+    for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function rng(seed) {
+    let a = seed | 0;
+    return function () {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return (t ^ (t >>> 14)) >>> 0;
+    };
+  }
+  function mix(x) {
+    x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+    x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+    return (x ^ (x >>> 16)) >>> 0;
+  }
+  function noiseBytes(seed, len) {
+    const r = rng(seed), o = new Uint8Array(len);
+    for (let i = 0; i < len; i++) o[i] = r() & 255;
+    return o;
+  }
+
+  /* ── Fountain: systematic random-linear code over GF(2) ──────────────── */
+  const K_MAX = 8192;
+  function coefFor(session, id, K, out) {
+    const W = out.length, r = rng(mix(Math.imul(session + 1, 0x9e3779b1) ^ mix(id + 0x632be5ab)));
+    for (let i = 0; i < W; i++) out[i] = r();
+    const rem = K & 31;
+    if (rem) out[W - 1] &= (1 << rem) - 1;
+    let any = 0;
+    for (let i = 0; i < W; i++) any |= out[i];
+    if (!any) { const q = id % K; out[q >>> 5] |= 1 << (q & 31); }
+  }
+  function fountainEncoder(data, B, session) {
+    const K = Math.max(1, Math.ceil(data.length / B)), D = B >>> 2, W = (K + 31) >>> 5;
+    const blocks = new Uint32Array(K * D), coef = new Uint32Array(W);
+    new Uint8Array(blocks.buffer).set(data);
+    return {
+      K,
+      symbol(id, out) {
+        if (id < K) { out.set(blocks.subarray(id * D, id * D + D)); return; }
+        out.fill(0);
+        coefFor(session, id, K, coef);
+        for (let w = 0; w < W; w++) {
+          let bits = coef[w];
+          while (bits) {
+            const t = bits & -bits, off = ((w << 5) + 31 - Math.clz32(t)) * D;
+            for (let i = 0; i < D; i++) out[i] ^= blocks[off + i];
+            bits ^= t;
+          }
+        }
+      },
+    };
+  }
+  /** On-the-fly Gaussian elimination; tiles(): 0 nothing, 1 pivot held, 2 block known. */
+  function fountainDecoder(K, B, session) {
+    const D = B >>> 2, W = (K + 31) >>> 5;
+    const blocks = new Uint32Array(K * D), known = new Uint8Array(K), piv = new Array(K).fill(null);
+    const seen = new Set();
+    let nKnown = 0, nPend = 0, done = false;
+    function xorBlock(dst, q) { const off = q * D; for (let i = 0; i < D; i++) dst[i] ^= blocks[off + i]; }
+    function finish() {
+      for (let p = K - 1; p >= 0; p--) {
+        if (known[p]) continue;
+        const row = piv[p], c = row.c, d = row.d, w0 = p >>> 5;
+        c[w0] &= ~(1 << (p & 31));
+        for (let i = w0; i < W; i++) {
+          let bits = c[i];
+          while (bits) { const t = bits & -bits; xorBlock(d, (i << 5) + 31 - Math.clz32(t)); bits ^= t; }
+        }
+        blocks.set(d, p * D); known[p] = 1; piv[p] = null;
+      }
+      nKnown = K; nPend = 0; done = true;
+    }
+    function add(id, bytes) {
+      if (done || seen.has(id)) return 0;
+      seen.add(id);
+      const data = new Uint32Array(D);
+      new Uint8Array(data.buffer).set(bytes.subarray(0, B));
+      if (id < K) {
+        if (known[id]) return 0;
+        if (!piv[id]) { blocks.set(data, id * D); known[id] = 1; nKnown++; if (nKnown + nPend === K) finish(); return 1; }
+      }
+      const coef = new Uint32Array(W);
+      if (id < K) coef[id >>> 5] = 1 << (id & 31);
+      else coefFor(session, id, K, coef);
+      let w = 0;
+      for (;;) {
+        while (w < W && coef[w] === 0) w++;
+        if (w === W) return 0; // redundant
+        const t = coef[w] & -coef[w], p = (w << 5) + 31 - Math.clz32(t);
+        if (known[p]) { coef[w] ^= t; xorBlock(data, p); continue; }
+        const row = piv[p];
+        if (row) {
+          const rc = row.c, rd = row.d;
+          for (let i = w; i < W; i++) coef[i] ^= rc[i];
+          for (let i = 0; i < D; i++) data[i] ^= rd[i];
+          continue;
+        }
+        // new pivot at p — clear every already-known column so the row stays lean
+        let single = true;
+        for (let i = w; i < W; i++) {
+          let bits = i === w ? coef[i] & ~t : coef[i];
+          while (bits) {
+            const tt = bits & -bits, q = (i << 5) + 31 - Math.clz32(tt);
+            if (known[q]) { coef[i] ^= tt; xorBlock(data, q); } else single = false;
+            bits ^= tt;
+          }
+        }
+        if (single) { blocks.set(data, p * D); known[p] = 1; nKnown++; }
+        else { piv[p] = { c: coef, d: data }; nPend++; }
+        if (nKnown + nPend === K) finish();
+        return 1;
+      }
+    }
+    return {
+      K, B, add,
+      get rank() { return nKnown + nPend; },
+      get known() { return nKnown; },
+      get done() { return done; },
+      get received() { return seen.size; },
+      tiles(out) {
+        out = out || new Uint8Array(K);
+        for (let i = 0; i < K; i++) out[i] = known[i] ? 2 : piv[i] ? 1 : 0;
+        return out;
+      },
+      data(len) { return new Uint8Array(blocks.buffer).slice(0, len); },
+    };
+  }
+
+  /* ── Frame geometry ──────────────────────────────────────────────────── */
+  const NS = [40, 48, 56, 64, 72, 80, 88, 96];
+  const PAR = [0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.36, 0.4];
+  const Q = 2, MAGIC = 0x4c, HK = 8, HP = 6, HN = 14, HC = 112;
+  const PROFILES = [
+    { id: 'steady', label: 'Steady', nIdx: 0, bpc: 1, par: 2, fps: 6, blurb: 'Black and white. Survives blurry webcams.' },
+    { id: 'balanced', label: 'Balanced', nIdx: 2, bpc: 2, par: 3, fps: 10, blurb: 'Red and cyan light. The everyday mode.' },
+    { id: 'hyper', label: 'Hyper', nIdx: 3, bpc: 2, par: 3, fps: 12, blurb: 'Denser grid, faster strobe.' },
+    { id: 'overdrive', label: 'Overdrive', nIdx: 5, bpc: 3, par: 3, fps: 15, blurb: 'Full RGB at 15 frames a second. Needs a sharp camera.' },
+  ];
+  const LAY = new Map(), SPEC = new Map();
+  function layout(N) {
+    let L = LAY.get(N);
+    if (L) return L;
+    const isData = new Uint8Array(N * N), cells = [], z = N - 8;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      if ((r < 8 || r >= z) && (c < 8 || c >= z)) continue;
+      isData[r * N + c] = 1; cells.push(r * N + c);
+    }
+    L = {
+      N, isData, cells: Int32Array.from(cells),
+      hdrA: Int32Array.from(cells.slice(0, HC)),
+      hdrB: Int32Array.from(cells.slice(cells.length - HC)),
+      pay: Int32Array.from(cells.slice(HC, cells.length - HC)),
+    };
+    LAY.set(N, L);
+    return L;
+  }
+  function spec(nIdx, bpc, par) {
+    const key = nIdx * 64 + bpc * 8 + par;
+    let s = SPEC.get(key);
+    if (s) return s;
+    const N = NS[nIdx], L = layout(N), bits = L.pay.length * bpc, T = bits >> 3;
+    const P = Math.ceil(T / 255), n = Math.floor(T / P);
+    const nsym = Math.max(8, Math.round((n * PAR[par]) / 2) * 2), k = n - nsym, B = ((k - 4) >> 2) << 2;
+    const streamBytes = Math.ceil(bits / 8);
+    s = { nIdx, N, bpc, par, L, T, P, n, nsym, k, B, streamBytes, white: noiseBytes(0x51ed27 ^ (N << 4) ^ bpc, streamBytes) };
+    SPEC.set(key, s);
+    return s;
+  }
+  const finderCenters = (N) => [[3.5, 3.5], [N - 3.5, 3.5], [N - 3.5, N - 3.5], [3.5, N - 3.5]];
+
+  /* ── Header (mono, two copies) ───────────────────────────────────────── */
+  const HWHITE = noiseBytes(0x0dd1e5, HN);
+  function encodeHeader(sp, session, len) {
+    const h = new Uint8Array(HK);
+    h[0] = MAGIC; h[1] = ((sp.bpc - 1) << 6) | (sp.nIdx << 3) | sp.par;
+    h[2] = session >> 8; h[3] = session & 255;
+    h[4] = len >>> 24; h[5] = (len >>> 16) & 255; h[6] = (len >>> 8) & 255; h[7] = len & 255;
+    const cw = rsEncode(h, HP);
+    for (let i = 0; i < HN; i++) cw[i] ^= HWHITE[i];
+    return cw;
+  }
+  function decodeHeader(raw) {
+    const b = raw.slice();
+    for (let i = 0; i < HN; i++) b[i] ^= HWHITE[i];
+    if (rsDecode(b, HP) < 0 || b[0] !== MAGIC) return null;
+    const bpc = (b[1] >> 6) + 1;
+    const len = ((b[4] << 24) | (b[5] << 16) | (b[6] << 8) | b[7]) >>> 0;
+    if (bpc > 3 || !len || len > 0x4000000) return null;
+    return { bpc, nIdx: (b[1] >> 3) & 7, par: b[1] & 7, session: (b[2] << 8) | b[3], len };
+  }
+
+  /* ── Metadata packet ─────────────────────────────────────────────────── */
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const w32 = (a, o, v) => { a[o] = v >>> 24; a[o + 1] = (v >>> 16) & 255; a[o + 2] = (v >>> 8) & 255; a[o + 3] = v & 255; };
+  const r32 = (a, o) => ((a[o] << 24) | (a[o + 1] << 16) | (a[o + 2] << 8) | a[o + 3]) >>> 0;
+  function buildMeta(sp, m) {
+    const pkt = new Uint8Array(sp.k);
+    pkt[0] = 2; pkt[1] = m.flags || 0;
+    w32(pkt, 2, m.size >>> 0); w32(pkt, 6, m.crc >>> 0);
+    if (m.sha) pkt.set(m.sha.subarray(0, 16), 10);
+    let mime = enc.encode(m.mime || '');
+    if (mime.length > 48) mime = new Uint8Array(0);
+    const room = Math.min(255, sp.k - 28 - mime.length);
+    let name = String(m.name || 'file');
+    if (enc.encode(name).length > room) {
+      const dot = name.lastIndexOf('.'), ext = dot > 0 && name.length - dot <= 10 ? name.slice(dot) : '';
+      let base = ext ? name.slice(0, dot) : name;
+      while (base.length && enc.encode(base + '…' + ext).length > room) base = base.slice(0, -1);
+      name = base + '…' + ext;
+    }
+    const nb = enc.encode(name);
+    pkt[26] = nb.length; pkt.set(nb, 27);
+    pkt[27 + nb.length] = mime.length; pkt.set(mime, 28 + nb.length);
+    return pkt;
+  }
+  function parseMeta(pkt) {
+    const nl = pkt[26];
+    if (28 + nl > pkt.length) return null;
+    const ml = pkt[27 + nl];
+    if (28 + nl + ml > pkt.length) return null;
+    return {
+      flags: pkt[1], size: r32(pkt, 2), crc: r32(pkt, 6), sha: pkt.slice(10, 26),
+      name: dec.decode(pkt.subarray(27, 27 + nl)), mime: dec.decode(pkt.subarray(28 + nl, 28 + nl + ml)),
+    };
+  }
+
+  /* ── Encoder ─────────────────────────────────────────────────────────── */
+  function colorOf(v, bpc) { return bpc === 1 ? (v ? 7 : 0) : bpc === 2 ? ((v & 2) << 1) | (v & 1 ? 3 : 0) : v; }
+  function paint(sp, hdr, stream) {
+    const { N, bpc, L } = sp, cells = new Uint8Array(N * N).fill(7);
+    for (let i = 0; i < HC; i++) {
+      const v = (hdr[i >> 3] >> (7 - (i & 7))) & 1 ? 7 : 0;
+      cells[L.hdrA[i]] = v; cells[L.hdrB[i]] = v;
+    }
+    const pay = L.pay;
+    let bp = 0;
+    for (let c = 0; c < pay.length; c++) {
+      let v = 0;
+      for (let b = 0; b < bpc; b++, bp++) v = (v << 1) | ((stream[bp >> 3] >> (7 - (bp & 7))) & 1);
+      cells[pay[c]] = colorOf(v, bpc);
+    }
+    return cells;
+  }
+  /** o: { data, nIdx, bpc, par, session, meta:{name,mime,size,crc,sha,flags} } */
+  function createEncoder(o) {
+    const sp = spec(o.nIdx, o.bpc, o.par);
+    const fe = fountainEncoder(o.data, sp.B, o.session);
+    if (fe.K > K_MAX) throw new Error('too-big');
+    const hdr = encodeHeader(sp, o.session, o.data.length);
+    const meta = o.meta ? buildMeta(sp, o.meta) : null;
+    const sym = new Uint32Array(sp.B >> 2), symB = new Uint8Array(sym.buffer);
+    let frame = 0, nextId = 0;
+    function next() {
+      const f = frame++, stream = new Uint8Array(sp.streamBytes), ids = [];
+      for (let p = 0; p < sp.P; p++) {
+        let pkt;
+        if (p === 0 && meta && (f < 3 || f % 6 === 0)) pkt = meta;
+        else {
+          const id = nextId++;
+          pkt = new Uint8Array(sp.k);
+          pkt[0] = 1; pkt[1] = id >>> 16; pkt[2] = id >>> 8; pkt[3] = id;
+          fe.symbol(id, sym); pkt.set(symB, 4); ids.push(id);
+        }
+        stream.set(rsEncode(pkt, sp.nsym), p * sp.n);
+      }
+      for (let i = 0; i < stream.length; i++) stream[i] ^= sp.white[i];
+      return { cells: paint(sp, hdr, stream), frame: f, ids };
+    }
+    return { spec: sp, K: fe.K, B: sp.B, next, get frame() { return frame; }, get nextId() { return nextId; } };
+  }
+
+  /* ── Rasterisers ─────────────────────────────────────────────────────── */
+  /** 1 px per cell incl. quiet zone; finder zones left white (draw bullseyes on top). */
+  function toRGBA(sp, cells, out) {
+    const N = sp.N, S = N + 2 * Q;
+    out = out || new Uint8ClampedArray(S * S * 4);
+    out.fill(255);
+    for (let r = 0; r < N; r++) {
+      let o = ((r + Q) * S + Q) * 4;
+      for (let c = 0; c < N; c++, o += 4) {
+        const v = cells[r * N + c];
+        out[o] = v & 4 ? 255 : 0; out[o + 1] = v & 2 ? 255 : 0; out[o + 2] = v & 1 ? 255 : 0;
+      }
+    }
+    return out;
+  }
+  /** Full-resolution frame with anti-aliased bullseyes (tests / simulation). */
+  function renderRGBA(sp, cells, px) {
+    const N = sp.N, S = (N + 2 * Q) * px, out = new Uint8ClampedArray(S * S * 4).fill(255);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const v = cells[r * N + c];
+      if (v === 7) continue;
+      const R = v & 4 ? 255 : 0, G = v & 2 ? 255 : 0, Bb = v & 1 ? 255 : 0;
+      for (let y = (r + Q) * px; y < (r + Q + 1) * px; y++) {
+        let o = (y * S + (c + Q) * px) * 4;
+        for (let x = 0; x < px; x++, o += 4) { out[o] = R; out[o + 1] = G; out[o + 2] = Bb; }
+      }
+    }
+    for (const [fx, fy] of finderCenters(N)) {
+      const cx = (fx + Q) * px, cy = (fy + Q) * px, rr = 3.6 * px;
+      for (let y = Math.floor(cy - rr); y <= Math.ceil(cy + rr); y++) for (let x = Math.floor(cx - rr); x <= Math.ceil(cx + rr); x++) {
+        let dk = 0;
+        for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
+          const d = Math.hypot(x + (sx + 0.5) / 4 - cx, y + (sy + 0.5) / 4 - cy) / px;
+          if (d < 1.5 || (d >= 2.5 && d < 3.5)) dk++;
+        }
+        const o = (y * S + x) * 4, val = Math.round(255 * (1 - dk / 16));
+        out[o] = out[o + 1] = out[o + 2] = val;
+      }
+    }
+    return { data: out, size: S };
+  }
+
+  /* ── Geometry helpers ────────────────────────────────────────────────── */
+  function homography(src, dst) {
+    const A = [], bb = [];
+    for (let i = 0; i < 4; i++) {
+      const u = src[i][0], v = src[i][1], x = dst[i][0], y = dst[i][1];
+      A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); bb.push(x);
+      A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); bb.push(y);
+    }
+    for (let c = 0; c < 8; c++) {
+      let p = c;
+      for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (Math.abs(A[p][c]) < 1e-10) return null;
+      let t = A[c]; A[c] = A[p]; A[p] = t;
+      t = bb[c]; bb[c] = bb[p]; bb[p] = t;
+      for (let r = c + 1; r < 8; r++) {
+        const f = A[r][c] / A[c][c];
+        if (!f) continue;
+        for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k];
+        bb[r] -= f * bb[c];
+      }
+    }
+    const h = new Float64Array(9);
+    for (let r = 7; r >= 0; r--) {
+      let s = bb[r];
+      for (let k = r + 1; k < 8; k++) s -= A[r][k] * h[k];
+      h[r] = s / A[r][r];
+    }
+    h[8] = 1;
+    return h;
+  }
+  const project = (h, u, v) => {
+    const w = h[6] * u + h[7] * v + h[8];
+    return [(h[0] * u + h[1] * v + h[2]) / w, (h[3] * u + h[4] * v + h[5]) / w];
+  };
+
+  /* ── Decoder ─────────────────────────────────────────────────────────── */
+  function createDecoder() {
+    let W = 0, H = 0, luma = null, bin = null, bp = null, thr = null, bw = 0, bh = 0;
+    let sess = null, pend = null, lastO = -1, lastN = -1, lastTot = 0;
+    const BS = 8;
+
+    /* hybrid binariser: 8×8 blocks → black point (low-contrast blocks inherit
+       from neighbours) → 5×5-block smoothed threshold per block */
+    function prep(rgba, w, h) {
+      if (w !== W || h !== H) {
+        W = w; H = h; bw = Math.ceil(W / BS); bh = Math.ceil(H / BS);
+        luma = new Uint8Array(W * H); bin = new Uint8Array(W * H);
+        bp = new Float32Array(bw * bh); thr = new Float32Array(bw * bh);
+      }
+      const n = W * H;
+      if (rgba.byteOffset & 3) for (let i = 0, j = 0; i < n; i++, j += 4) luma[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
+      else {
+        const px32 = new Uint32Array(rgba.buffer, rgba.byteOffset, n);
+        for (let i = 0; i < n; i++) { const p = px32[i]; luma[i] = ((p & 255) * 77 + ((p >>> 8) & 255) * 150 + ((p >>> 16) & 255) * 29) >> 8; }
+      }
+      for (let by = 0; by < bh; by++) {
+        const y0 = by * BS, y1 = Math.min(H, y0 + BS);
+        for (let bx = 0; bx < bw; bx++) {
+          const x0 = bx * BS, x1 = Math.min(W, x0 + BS);
+          let sum = 0, mn = 255, mx = 0;
+          for (let y = y0; y < y1; y++) {
+            const o = y * W;
+            for (let x = x0; x < x1; x++) { const v = luma[o + x]; sum += v; if (v < mn) mn = v; if (v > mx) mx = v; }
+          }
+          let avg = sum / ((y1 - y0) * (x1 - x0));
+          if (mx - mn <= 24) {
+            avg = mn / 2;
+            if (by > 0 && bx > 0) {
+              const nb = (bp[(by - 1) * bw + bx] + 2 * bp[by * bw + bx - 1] + bp[(by - 1) * bw + bx - 1]) / 4;
+              if (mn < nb) avg = nb;
+            }
+          }
+          bp[by * bw + bx] = avg;
+        }
+      }
+      for (let by = 0; by < bh; by++) {
+        const top = Math.min(Math.max(by, 2), bh - 3);
+        for (let bx = 0; bx < bw; bx++) {
+          const left = Math.min(Math.max(bx, 2), bw - 3);
+          let s = 0;
+          for (let dy = -2; dy <= 2; dy++) { const o = (top + dy) * bw + left; s += bp[o - 2] + bp[o - 1] + bp[o] + bp[o + 1] + bp[o + 2]; }
+          const t = s / 25;
+          thr[by * bw + bx] = t;
+          const y0 = by * BS, y1 = Math.min(H, y0 + BS), x0 = bx * BS, x1 = Math.min(W, x0 + BS);
+          for (let y = y0; y < y1; y++) {
+            const o = y * W;
+            for (let x = x0; x < x1; x++) bin[o + x] = luma[o + x] <= t ? 1 : 0;
+          }
+        }
+      }
+    }
+    const pixMean = (x, y) => thr[((y / BS) | 0) * bw + ((x / BS) | 0)];
+
+    /* finder search — ratio 1:1:3:1:1 along rows, confirmed down columns */
+    function cross(s) {
+      if (!s[0] || !s[1] || !s[2] || !s[3] || !s[4]) return false;
+      const tot = s[0] + s[1] + s[2] + s[3] + s[4];
+      if (tot < 7) return false;
+      const m = tot / 7, v = m * 0.65;
+      return Math.abs(m - s[0]) < v && Math.abs(m - s[1]) < v && Math.abs(3 * m - s[2]) < 3 * v && Math.abs(m - s[3]) < v && Math.abs(m - s[4]) < v;
+    }
+    function vcheck(cx, cy, maxC, orig) {
+      const s = [0, 0, 0, 0, 0];
+      let i = cy;
+      while (i >= 0 && bin[i * W + cx]) { s[2]++; i--; }
+      if (i < 0) return NaN;
+      while (i >= 0 && !bin[i * W + cx] && s[1] <= maxC) { s[1]++; i--; }
+      if (i < 0 || s[1] > maxC) return NaN;
+      while (i >= 0 && bin[i * W + cx] && s[0] <= maxC) { s[0]++; i--; }
+      if (s[0] > maxC) return NaN;
+      i = cy + 1;
+      while (i < H && bin[i * W + cx]) { s[2]++; i++; }
+      if (i === H) return NaN;
+      while (i < H && !bin[i * W + cx] && s[3] < maxC) { s[3]++; i++; }
+      if (i === H || s[3] >= maxC) return NaN;
+      while (i < H && bin[i * W + cx] && s[4] < maxC) { s[4]++; i++; }
+      if (s[4] >= maxC) return NaN;
+      const tot = s[0] + s[1] + s[2] + s[3] + s[4];
+      if (5 * Math.abs(tot - orig) >= 2 * orig || !cross(s)) return NaN;
+      lastTot = tot;
+      return i - s[4] - s[3] - s[2] / 2;
+    }
+    function hcheck(cx, cy, maxC, orig) {
+      const s = [0, 0, 0, 0, 0], o = cy * W;
+      let i = cx;
+      while (i >= 0 && bin[o + i]) { s[2]++; i--; }
+      if (i < 0) return NaN;
+      while (i >= 0 && !bin[o + i] && s[1] <= maxC) { s[1]++; i--; }
+      if (i < 0 || s[1] > maxC) return NaN;
+      while (i >= 0 && bin[o + i] && s[0] <= maxC) { s[0]++; i--; }
+      if (s[0] > maxC) return NaN;
+      i = cx + 1;
+      while (i < W && bin[o + i]) { s[2]++; i++; }
+      if (i === W) return NaN;
+      while (i < W && !bin[o + i] && s[3] < maxC) { s[3]++; i++; }
+      if (i === W || s[3] >= maxC) return NaN;
+      while (i < W && bin[o + i] && s[4] < maxC) { s[4]++; i++; }
+      if (s[4] >= maxC) return NaN;
+      const tot = s[0] + s[1] + s[2] + s[3] + s[4];
+      if (5 * Math.abs(tot - orig) >= 2 * orig || !cross(s)) return NaN;
+      lastTot = tot;
+      return i - s[4] - s[3] - s[2] / 2;
+    }
+    function addCand(cands, x, y, ms) {
+      for (const c of cands) {
+        if (Math.abs(c.x - x) <= c.ms * 1.6 && Math.abs(c.y - y) <= c.ms * 1.6 && Math.abs(c.ms - ms) <= Math.max(1, c.ms * 0.5)) {
+          const n = c.n;
+          c.x = (c.x * n + x) / (n + 1); c.y = (c.y * n + y) / (n + 1); c.ms = (c.ms * n + ms) / (n + 1); c.n = n + 1;
+          return;
+        }
+      }
+      cands.push({ x, y, ms, n: 1 });
+    }
+    function onPattern(s, end, y, cands) {
+      const tot = s[0] + s[1] + s[2] + s[3] + s[4];
+      const cx = end - s[4] - s[3] - s[2] / 2;
+      const cy = vcheck(Math.floor(cx), y, s[2], tot);
+      if (cy !== cy) return;
+      const vt = lastTot;
+      const cx2 = hcheck(Math.floor(cx), Math.floor(cy), s[2], tot);
+      if (cx2 !== cx2) return;
+      addCand(cands, cx2, cy, (lastTot + vt) / 14);
+    }
+    function findFinders() {
+      const cands = [], step = H >= 600 ? 2 : 1, s = [0, 0, 0, 0, 0];
+      for (let y = step >> 1; y < H; y += step) {
+        s[0] = s[1] = s[2] = s[3] = s[4] = 0;
+        let st = 0;
+        const o = y * W;
+        for (let x = 0; x < W; x++) {
+          if (bin[o + x]) { if (st & 1) st++; s[st]++; }
+          else if (st & 1) s[st]++;
+          else if (st === 4) {
+            if (cross(s)) onPattern(s, x, y, cands);
+            s[0] = s[2]; s[1] = s[3]; s[2] = s[4]; s[3] = 1; s[4] = 0; st = 3;
+          } else s[++st]++;
+        }
+        if (st === 4 && cross(s)) onPattern(s, W, y, cands);
+      }
+      return cands;
+    }
+    function pickQuad(all) {
+      let c = all.filter((k) => k.n >= 2);
+      if (c.length < 4) c = all.slice();
+      if (c.length < 4) return null;
+      c.sort((a, b) => b.n - a.n);
+      c = c.slice(0, 10);
+      let best = null, bestScore = -Infinity;
+      const n = c.length;
+      for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let d = b + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
+        const pts = [c[a], c[b], c[d], c[e]];
+        let msMin = Infinity, msMax = 0, cx = 0, cy = 0, votes = 0;
+        for (const p of pts) { msMin = Math.min(msMin, p.ms); msMax = Math.max(msMax, p.ms); cx += p.x / 4; cy += p.y / 4; votes += p.n; }
+        if (msMax > 2.4 * msMin) continue;
+        pts.sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx));
+        let sign = 0, ok = true;
+        for (let i = 0; i < 4 && ok; i++) {
+          const p0 = pts[i], p1 = pts[(i + 1) & 3], p2 = pts[(i + 2) & 3];
+          const cr = (p1.x - p0.x) * (p2.y - p1.y) - (p1.y - p0.y) * (p2.x - p1.x);
+          const sg = cr > 0 ? 1 : cr < 0 ? -1 : 0;
+          if (!sg || (sign && sg !== sign)) ok = false;
+          sign = sg;
+        }
+        if (!ok) continue;
+        let eMin = Infinity, eMax = 0, eSum = 0;
+        for (let i = 0; i < 4; i++) {
+          const p = pts[i], q = pts[(i + 1) & 3];
+          const est = Math.hypot(q.x - p.x, q.y - p.y) / ((p.ms + q.ms) / 2) + 7;
+          eMin = Math.min(eMin, est); eMax = Math.max(eMax, est); eSum += est;
+        }
+        const nEst = eSum / 4;
+        if (eMax > 1.6 * eMin || nEst < 30 || nEst > 112) continue;
+        const d1 = Math.hypot(pts[2].x - pts[0].x, pts[2].y - pts[0].y), d2 = Math.hypot(pts[3].x - pts[1].x, pts[3].y - pts[1].y);
+        if (Math.max(d1, d2) > 1.7 * Math.min(d1, d2)) continue;
+        const score = votes - 25 * (msMax / msMin - 1) - 25 * (eMax / eMin - 1);
+        if (score > bestScore) { bestScore = score; best = { pts, nEst, ms: (msMin + msMax) / 2 }; }
+      }
+      return best;
+    }
+    function orient(pts, o) {
+      const r = o & 3, out = [];
+      for (let i = 0; i < 4; i++) { const p = o & 4 ? pts[(r - i + 4) & 3] : pts[(r + i) & 3]; out.push([p.x, p.y]); }
+      return out;
+    }
+    function readHeader(hm, N, idxs) {
+      const raw = new Uint8Array(HN);
+      for (let i = 0; i < HC; i++) {
+        const idx = idxs[i], r = (idx / N) | 0, c = idx - r * N;
+        const w = hm[6] * (c + 0.5) + hm[7] * (r + 0.5) + hm[8];
+        const x = Math.floor((hm[0] * (c + 0.5) + hm[1] * (r + 0.5) + hm[2]) / w);
+        const y = Math.floor((hm[3] * (c + 0.5) + hm[4] * (r + 0.5) + hm[5]) / w);
+        if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return null;
+        const o = y * W + x;
+        const s = luma[o - W - 1] + luma[o - W] + luma[o - W + 1] + luma[o - 1] + luma[o] + luma[o + 1] + luma[o + W - 1] + luma[o + W] + luma[o + W + 1];
+        if (s / 9 > pixMean(x, y)) raw[i >> 3] |= 128 >> (i & 7);
+      }
+      return decodeHeader(raw);
+    }
+    function locate(q) {
+      const order = NS.map((N, i) => ({ N, i, d: Math.abs(N - q.nEst) })).sort((a, b) => a.d - b.d);
+      const tries = order.filter((t, j) => j < 2 || t.d < 0.1 * t.N);
+      for (const t of tries) {
+        const gc = finderCenters(t.N), L = layout(t.N);
+        const os = [0, 1, 2, 3, 4, 5, 6, 7];
+        if (lastN === t.N && lastO >= 0) { os.splice(lastO, 1); os.unshift(lastO); }
+        for (const o of os) {
+          const hm = homography(gc, orient(q.pts, o));
+          if (!hm) continue;
+          const h = readHeader(hm, t.N, L.hdrA) || readHeader(hm, t.N, L.hdrB);
+          if (h && h.nIdx === t.i) { lastO = o; lastN = t.N; return { N: t.N, hm, h, o }; }
+        }
+      }
+      return null;
+    }
+    function readPayload(hm, sp, rgba, ms) {
+      const N = sp.N, L = sp.L, NN = N * N;
+      const vr = new Float32Array(NN), vg = new Float32Array(NN), vb = new Float32Array(NN), ok = new Uint8Array(NN);
+      const rad = ms >= 10 ? 2 : ms >= 5 ? 1 : 0, cnt = (2 * rad + 1) * (2 * rad + 1);
+      const cells = L.cells;
+      for (let t = 0; t < cells.length; t++) {
+        const idx = cells[t], r = (idx / N) | 0, c = idx - r * N, u = c + 0.5, v = r + 0.5;
+        const w = hm[6] * u + hm[7] * v + hm[8];
+        const x = Math.floor((hm[0] * u + hm[1] * v + hm[2]) / w), y = Math.floor((hm[3] * u + hm[4] * v + hm[5]) / w);
+        if (x < rad || y < rad || x >= W - rad || y >= H - rad) continue;
+        let sr = 0, sg = 0, sb = 0;
+        for (let dy = -rad; dy <= rad; dy++) {
+          let o = ((y + dy) * W + x - rad) * 4;
+          for (let dx = -rad; dx <= rad; dx++, o += 4) { sr += rgba[o]; sg += rgba[o + 1]; sb += rgba[o + 2]; }
+        }
+        vr[idx] = sr / cnt; vg[idx] = sg / cnt; vb[idx] = sb / cnt; ok[idx] = 1;
+      }
+      // local (9×9 cell) means per channel — whitened data makes them the bit midpoints
+      const S1 = N + 1, pr = new Float64Array(S1 * S1), pg = new Float64Array(S1 * S1), pb = new Float64Array(S1 * S1), pc = new Float64Array(S1 * S1);
+      for (let r = 0; r < N; r++) {
+        let ar = 0, ag = 0, ab = 0, ac = 0;
+        for (let c = 0; c < N; c++) {
+          const idx = r * N + c;
+          if (ok[idx]) { ar += vr[idx]; ag += vg[idx]; ab += vb[idx]; ac++; }
+          const o = (r + 1) * S1 + c + 1, u = r * S1 + c + 1;
+          pr[o] = pr[u] + ar; pg[o] = pg[u] + ag; pb[o] = pb[u] + ab; pc[o] = pc[u] + ac;
+        }
+      }
+      const R = 4, bpc = sp.bpc, pay = L.pay, stream = new Uint8Array(sp.streamBytes);
+      let bp = 0;
+      for (let t = 0; t < pay.length; t++) {
+        const idx = pay[t], r = (idx / N) | 0, c = idx - r * N;
+        let v = 0;
+        if (ok[idx]) {
+          const r0 = r > R ? r - R : 0, r1 = r + R + 1 < N ? r + R + 1 : N, c0 = c > R ? c - R : 0, c1 = c + R + 1 < N ? c + R + 1 : N;
+          const a = r1 * S1 + c1, b2 = r0 * S1 + c1, c2 = r1 * S1 + c0, d2 = r0 * S1 + c0;
+          const n = pc[a] - pc[b2] - pc[c2] + pc[d2] || 1;
+          const mr = (pr[a] - pr[b2] - pr[c2] + pr[d2]) / n, mg = (pg[a] - pg[b2] - pg[c2] + pg[d2]) / n, mb = (pb[a] - pb[b2] - pb[c2] + pb[d2]) / n;
+          if (bpc === 1) v = vr[idx] * 77 + vg[idx] * 150 + vb[idx] * 29 > mr * 77 + mg * 150 + mb * 29 ? 1 : 0;
+          else if (bpc === 2) v = (vr[idx] > mr ? 2 : 0) | (vg[idx] + vb[idx] > mg + mb ? 1 : 0);
+          else v = (vr[idx] > mr ? 4 : 0) | (vg[idx] > mg ? 2 : 0) | (vb[idx] > mb ? 1 : 0);
+        }
+        for (let b = bpc - 1; b >= 0; b--, bp++) if ((v >> b) & 1) stream[bp >> 3] |= 128 >> (bp & 7);
+      }
+      for (let i = 0; i < stream.length; i++) stream[i] ^= sp.white[i];
+      const out = [];
+      for (let p = 0; p < sp.P; p++) {
+        const cw = stream.slice(p * sp.n, p * sp.n + sp.n), e = rsDecode(cw, sp.nsym);
+        out.push(e < 0 ? null : { pkt: cw.subarray(0, sp.k), errs: e });
+      }
+      return out;
+    }
+    function startSession(h) {
+      const sp = spec(h.nIdx, h.bpc, h.par);
+      const K = Math.max(1, Math.ceil(h.len / sp.B));
+      sess = { session: h.session, len: h.len, sp, K, ok: K <= K_MAX, fd: K <= K_MAX ? fountainDecoder(K, sp.B, h.session) : null, meta: null, done: false, delivered: false, t0: Date.now(), frames: 0, packets: 0 };
+      pend = null;
+    }
+
+    function process(rgba, w, h) {
+      const t0 = Date.now();
+      if (w < 64 || h < 64) return { found: false, locked: false, cands: 0, w, h, ms: 0 };
+      prep(rgba, w, h);
+      const cands = findFinders();
+      const res = { found: false, locked: false, cands: cands.length, w, h };
+      const q = pickQuad(cands);
+      if (!q) return finish(res, t0);
+      res.found = true;
+      res.pts = q.pts.map((p) => [p.x, p.y]);
+      const hit = locate(q);
+      if (!hit) return finish(res, t0);
+      const hd = hit.h, N = hit.N;
+      res.locked = true; res.N = N; res.hm = Array.from(hit.hm); res.header = hd; res.orient = hit.o;
+      res.corners = [project(hit.hm, -Q, -Q), project(hit.hm, N + Q, -Q), project(hit.hm, N + Q, N + Q), project(hit.hm, -Q, N + Q)];
+      if (!sess) startSession(hd), (res.newSession = true);
+      else if (sess.session !== hd.session || sess.len !== hd.len) {
+        if (pend && pend.session === hd.session) pend.n++;
+        else pend = { session: hd.session, n: 1 };
+        if (pend.n >= 3) { startSession(hd); res.newSession = true; }
+        else { res.foreign = true; return finish(res, t0); }
+      }
+      if (!sess.ok) { res.tooBig = true; return finish(res, t0); }
+      const sp = sess.sp, pk = readPayload(hit.hm, sp, rgba, q.ms);
+      let good = 0, fresh = 0, errs = 0;
+      for (const p of pk) {
+        if (!p) continue;
+        good++; errs += p.errs;
+        const k = p.pkt;
+        if (k[0] === 1) fresh += sess.fd.add((k[1] << 16) | (k[2] << 8) | k[3], k.subarray(4, 4 + sp.B));
+        else if (k[0] === 2 && !sess.meta) { const m = parseMeta(k); if (m) { sess.meta = m; res.metaNew = true; } }
+      }
+      sess.frames++; sess.packets += good;
+      Object.assign(res, { pk: good, pt: sp.P, fresh, errs, rank: sess.fd.rank, K: sess.K, known: sess.fd.known, meta: sess.meta, received: sess.fd.received, spec: { N, bpc: sp.bpc, B: sp.B, P: sp.P } });
+      if (sess.fd.done && sess.meta && !sess.delivered) {
+        sess.delivered = true; res.done = true; res.data = sess.fd.data(sess.len);
+      }
+      return finish(res, t0);
+    }
+    function finish(res, t0) {
+      res.ms = Date.now() - t0;
+      if (sess) res.session = sess.session;
+      return res;
+    }
+    return {
+      process,
+      reset() { sess = null; pend = null; lastO = -1; lastN = -1; },
+      tiles(out) { return sess && sess.fd ? sess.fd.tiles(out) : null; },
+      get session() { return sess; },
+    };
+  }
+
+  return {
+    NS, PAR, Q, PROFILES, K_MAX, finderCenters,
+    spec, layout, createEncoder, createDecoder, toRGBA, renderRGBA,
+    rsEncode, rsDecode, crc32, fountainEncoder, fountainDecoder, homography, project, parseMeta, buildMeta,
+  };
+}
+</script>
+<script>
+{
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const codec = LumenCodec();
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fmtBytes = (n) => (n < 1024 ? n + '\u00a0B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + '\u00a0KB' : (n / 1048576).toFixed(2) + '\u00a0MB');
+const fmtTime = (s) => (!isFinite(s) ? '—' : s < 60 ? Math.max(1, Math.round(s)) + '\u00a0s' : Math.floor(s / 60) + '\u00a0min ' + String(Math.round(s % 60)).padStart(2, '0') + '\u00a0s');
+const fmtRange = (s) => { const a = Math.max(1, Math.round(s)), b = Math.max(a + 1, Math.round(s * 1.8)); return a < 60 && b < 60 ? a + '–' + b + '\u00a0s' : fmtTime(s) + ' to ' + fmtTime(s * 1.8); };
+const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const enc = new TextEncoder();
+
+/* ── text scramble: status lines decode themselves ─────────────────── */
+const GL = '#%&*+=<>/\\|01';
+function scramble(el, text, dur = 620) {
+  if (!el || el.dataset.t === text) return;
+  el.dataset.t = text;
+  if (RM.matches) { el.textContent = text; return; }
+  const from = el.textContent, len = Math.max(from.length, text.length), t0 = performance.now(), id = (el._s = (el._s || 0) + 1);
+  const step = (now) => {
+    if (el._s !== id) return;
+    const k = Math.min(1, (now - t0) / dur);
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      const r = k * (len + 8) - i;
+      out += r >= 8 ? text[i] || '' : r > 0 ? (text[i] === ' ' ? ' ' : GL[(Math.random() * GL.length) | 0]) : from[i] || '';
+    }
+    el.textContent = out;
+    if (k < 1) requestAnimationFrame(step); else el.textContent = text;
+  };
+  requestAnimationFrame(step);
+}
+
+/* ── film grain ─────────────────────────────────────────────────────── */
+{
+  const c = document.createElement('canvas'); c.width = c.height = 180;
+  const x = c.getContext('2d'), d = x.createImageData(180, 180);
+  for (let i = 0; i < d.data.length; i += 4) { const v = (Math.random() * 255) | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0);
+  $('#grain').style.backgroundImage = 'url(' + c.toDataURL() + ')';
+}
+
+/* ── particles ──────────────────────────────────────────────────────── */
+const FX = (() => {
+  const c = $('#fx'), ctx = c.getContext('2d');
+  let W = 0, H = 0, dpr = 1, ps = [], run = false, last = 0;
+  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; };
+  size(); addEventListener('resize', size);
+  const COLS = ['255,61,61', '46,242,255', '236,235,232', '236,235,232'];
+  function spawn(o) {
+    if (RM.matches || ps.length > 2400) return;
+    for (let i = 0; i < o.n; i++) {
+      const x = o.x + (Math.random() - 0.5) * (o.w || 0), y = o.y + (Math.random() - 0.5) * (o.h || 0);
+      const p = { x, y, px: x, py: y, sx: x, sy: y, t: 0, life: (o.life || 900) * (0.75 + Math.random() * 0.5), delay: Math.random() * (o.stagger || 0), col: o.col || COLS[(Math.random() * COLS.length) | 0], s: (o.size || 1.5) * (0.6 + Math.random() * 0.9), g: o.g || 0 };
+      if (o.tx !== undefined) {
+        p.tx = o.tx + (Math.random() - 0.5) * (o.tw || 0); p.ty = o.ty + (Math.random() - 0.5) * (o.th || 0);
+        const mx = (x + p.tx) / 2, my = (y + p.ty) / 2, dx = p.tx - x, dy = p.ty - y, bend = (Math.random() - 0.5) * (o.bend || 0.6);
+        p.cx = mx - dy * bend; p.cy = my + dx * bend;
+      } else {
+        const a = Math.random() * Math.PI * 2, v = (o.burst || 2) * (0.3 + Math.random());
+        p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v;
+      }
+      ps.push(p);
+    }
+    if (!run) { run = true; last = performance.now(); requestAnimationFrame(loop); }
+  }
+  function loop(now) {
+    const dt = Math.min(48, now - last); last = now;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    let alive = 0;
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i];
+      if (p.dead) continue;
+      if (p.delay > 0) { p.delay -= dt; alive++; continue; }
+      p.t += dt;
+      const k = p.t / p.life;
+      if (k >= 1) { p.dead = true; continue; }
+      alive++;
+      p.px = p.x; p.py = p.y;
+      if (p.tx !== undefined) {
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, u = 1 - e;
+        p.x = u * u * p.sx + 2 * u * e * p.cx + e * e * p.tx; p.y = u * u * p.sy + 2 * u * e * p.cy + e * e * p.ty;
+      } else {
+        p.vx *= 0.97; p.vy = p.vy * 0.97 + p.g; p.x += p.vx * dt / 16; p.y += p.vy * dt / 16;
+      }
+      const a = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88;
+      ctx.strokeStyle = 'rgba(' + p.col + ',' + (a * 0.9).toFixed(3) + ')';
+      ctx.lineWidth = p.s;
+      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x + 0.01, p.y); ctx.stroke();
+    }
+    if (ps.length > 600) ps = ps.filter((p) => !p.dead);
+    if (alive) requestAnimationFrame(loop);
+    else { run = false; ps = []; ctx.clearRect(0, 0, W, H); }
+  }
+  return { spawn };
+})();
+
+/* ── background: monochrome god-rays from the light source ────────── */
+const BG = (() => {
+  const c = $('#bg');
+  const gl = c.getContext('webgl', { antialias: false, alpha: false, depth: false, powerPreference: 'low-power' });
+  const nop = { setOrigin() {}, setAmp() {}, pause() {}, resume() {} };
+  if (!gl) { c.classList.add('nogl'); return nop; }
+  const vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const fs = 'precision mediump float;uniform vec2 R;uniform float T;uniform vec2 O;uniform float A;' +
+    'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}' +
+    'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}' +
+    'void main(){vec2 q=gl_FragCoord.xy;vec2 d=q-O;float l=length(d);vec2 u=d/max(l,1.);float r=l/R.y;float t=T*.045;' +
+    'float ray=n(u*2.4+vec2(t,-t))*.55+n(u*6.5+vec2(-t*1.5,t*1.2)+5.)*.32+n(u*16.+vec2(t*2.,t*.6)+11.)*.18;' +
+    'ray=pow(ray,2.7);float fall=exp(-r*1.85)*smoothstep(.03,.25,r);float core=exp(-r*6.5)*.2;' +
+    'float v=(ray*fall*1.4+core)*A;float g=(h(q+fract(T*7.)*97.)-.5)/160.;' +
+    'vec3 col=vec3(.067,.067,.075)+v*vec3(.93,.93,.95)+g;float vig=smoothstep(1.35,.3,length((q-.5*R)/R.y));' +
+    'gl_FragColor=vec4(col*mix(.7,1.,vig),1.);}';
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { c.classList.add('nogl'); return nop; }
+  gl.useProgram(pr);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const uR = gl.getUniformLocation(pr, 'R'), uT = gl.getUniformLocation(pr, 'T'), uO = gl.getUniformLocation(pr, 'O'), uA = gl.getUniformLocation(pr, 'A');
+  let ox = 0.5, oy = 0.34, tox = 0.5, toy = 0.34, amp = 0, tAmp = 1, on = true;
+  const size = () => { const k = Math.min(devicePixelRatio || 1, 2) * 0.5; c.width = Math.max(2, Math.round(innerWidth * k)); c.height = Math.max(2, Math.round(innerHeight * k)); gl.viewport(0, 0, c.width, c.height); };
+  size(); addEventListener('resize', size);
+  function frame(now) {
+    if (!on) return;
+    amp += (tAmp - amp) * 0.04; ox += (tox - ox) * 0.08; oy += (toy - oy) * 0.08;
+    gl.uniform2f(uR, c.width, c.height); gl.uniform1f(uT, now / 1000);
+    gl.uniform2f(uO, ox * c.width, (1 - oy) * c.height); gl.uniform1f(uA, amp);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return {
+    setOrigin(x, y) { tox = x / innerWidth; toy = y / innerHeight; },
+    setAmp(a) { tAmp = a; },
+    pause() { on = false; },
+    resume() { if (!on) { on = true; requestAnimationFrame(frame); } },
+  };
+})();
+
+/* ── iris: every screen change is a camera aperture ─────────────────── */
+const Iris = (() => {
+  const c = $('#iris'), ctx = c.getContext('2d');
+  let W = 0, H = 0, dpr = 1;
+  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; };
+  size(); addEventListener('resize', size);
+  const BL = 9;
+  function draw(k, flash) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (k > 0.001) {
+      const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2, r = R * 1.05 * (1 - k), rot = -0.7 + k * 1.3, L = R * 2.6;
+      for (let i = 0; i < BL; i++) {
+        const a = rot + (i * Math.PI * 2) / BL, ca = Math.cos(a), sa = Math.sin(a);
+        const px = cx + r * ca, py = cy + r * sa, dx = -sa, dy = ca, back = R * 0.55 + r * 0.6;
+        const x1 = px - dx * back, y1 = py - dy * back, x2 = px + dx * L, y2 = py + dy * L;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x2 + ca * L, y2 + sa * L); ctx.lineTo(x1 + ca * L, y1 + sa * L); ctx.closePath();
+        const g = ctx.createLinearGradient(px, py, px + ca * R, py + sa * R);
+        g.addColorStop(0, '#2e2e33'); g.addColorStop(0.18, '#1c1c20'); g.addColorStop(1, '#0b0b0d');
+        ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        ctx.strokeStyle = 'rgba(236,235,232,' + (0.06 + 0.24 * k).toFixed(3) + ')'; ctx.lineWidth = 1.1; ctx.stroke();
+      }
+    }
+    if (flash > 0) {
+      const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.6);
+      g.addColorStop(0, 'rgba(255,255,255,' + flash + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+  }
+  function run(from, to, dur, ease, fl) {
+    return new Promise((res) => {
+      if (RM.matches) dur = 1;
+      const t0 = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / dur);
+        draw(from + (to - from) * ease(t), fl ? fl(t) : 0);
+        if (t < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  return {
+    close: () => run(0, 1, 460, (t) => t * t * (3 - 2 * t)),
+    open: () => run(1, 0, 640, (t) => 1 - Math.pow(1 - t, 3), (t) => Math.max(0, 1 - t * 2.4) * 0.5),
+  };
+})();
+
+/* ── wake lock ──────────────────────────────────────────────────────── */
+const Wake = {
+  want: false, lock: null,
+  async on() { this.want = true; try { this.lock = await navigator.wakeLock.request('screen'); } catch (e) {} },
+  off() { this.want = false; try { this.lock && this.lock.release(); } catch (e) {} this.lock = null; },
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Wake.want) Wake.on(); });
+
+/* ── code canvas: crisp cells + anti-aliased bullseyes ─────────────── */
+class CodeView {
+  constructor(canvas) {
+    this.c = canvas; this.x = canvas.getContext('2d', { alpha: false });
+    this.s = document.createElement('canvas'); this.sx = this.s.getContext('2d');
+    this.sp = null; this.cells = null; this.fin = document.createElement('canvas');
+  }
+  setSpec(sp) {
+    if (this.sp !== sp) {
+      this.sp = sp;
+      const S = sp.N + 2 * codec.Q;
+      this.s.width = this.s.height = S;
+      this.img = this.sx.createImageData(S, S);
+      this.cells = null;
+    }
+    this.layout();
+  }
+  layout() {
+    if (!this.sp) return;
+    const box = this.c.parentElement, side = Math.min(box.clientWidth, box.clientHeight);
+    if (!side) return;
+    const dpr = Math.min(devicePixelRatio || 1, 3), S = this.sp.N + 2 * codec.Q;
+    const cell = Math.max(1, Math.floor((side * dpr) / S)), px = cell * S;
+    this.c.width = this.c.height = px;
+    this.c.style.width = this.c.style.height = px / dpr + 'px';
+    this.fin.width = this.fin.height = px;
+    const g = this.fin.getContext('2d');
+    for (const [fx, fy] of codec.finderCenters(this.sp.N)) {
+      const cx = (fx + codec.Q) * cell, cy = (fy + codec.Q) * cell;
+      for (const [r, col] of [[3.5, '#000'], [2.5, '#fff'], [1.5, '#000']]) { g.beginPath(); g.arc(cx, cy, r * cell, 0, Math.PI * 2); g.fillStyle = col; g.fill(); }
+    }
+    this.x.fillStyle = '#fff'; this.x.fillRect(0, 0, px, px);
+    if (this.cells) this.draw(this.cells);
+  }
+  draw(cells) {
+    this.cells = cells;
+    codec.toRGBA(this.sp, cells, this.img.data);
+    this.sx.putImageData(this.img, 0, 0);
+    this.x.imageSmoothingEnabled = false;
+    this.x.drawImage(this.s, 0, 0, this.c.width, this.c.height);
+    this.x.drawImage(this.fin, 0, 0);
+  }
+}
+
+/* ── transmitter: one coded frame every 1/fps s, aligned to vsync ──── */
+class Transmitter {
+  constructor(view, onFrame) { this.v = view; this.onFrame = onFrame; this.running = false; this.tick = this.tick.bind(this); }
+  start(o) {
+    this.running = false;
+    this.session = (Math.random() * 65536) | 0;
+    this.enc = codec.createEncoder({ data: o.data, nIdx: o.nIdx, bpc: o.bpc, par: o.par, session: this.session, meta: o.meta });
+    this.v.setSpec(this.enc.spec);
+    this.fps = o.fps; this.sent = 0; this.paused = false; this.t0 = performance.now(); this.last = -1e9; this.pausedFor = 0;
+    this.nextF = this.enc.next();
+    this.running = true;
+    requestAnimationFrame(this.tick);
+  }
+  tick(now) {
+    if (!this.running) return;
+    if (!this.paused && now - this.last >= 1000 / this.fps - 4) {
+      this.v.draw(this.nextF.cells);
+      this.last = now; this.sent++;
+      if (this.onFrame) this.onFrame(this, now);
+      this.nextF = this.enc.next();
+    }
+    requestAnimationFrame(this.tick);
+  }
+  pause(p) { if (p && !this.paused) this.pAt = performance.now(); if (!p && this.paused) this.pausedFor += performance.now() - this.pAt; this.paused = p; }
+  stop() { this.running = false; }
+}
+
+/* ── decoder worker (the same codec, stringified) ─────────────────── */
+function workerMain() {
+  const C = LumenCodec();
+  let D = C.createDecoder(), tiles = null;
+  self.onmessage = (e) => {
+    const m = e.data;
+    if (m.t === 'reset') { D = C.createDecoder(); tiles = null; return; }
+    let r;
+    try { r = D.process(new Uint8ClampedArray(m.buf), m.w, m.h); } catch (err) { r = { error: String((err && err.message) || err), w: m.w, h: m.h, ms: 0 }; }
+    r.id = m.id;
+    const s = D.session;
+    if (s && s.fd && (r.fresh || r.newSession || r.done || !tiles || tiles.length !== s.K)) { tiles = D.tiles(tiles && tiles.length === s.K ? tiles : null); r.tiles = tiles.slice(); }
+    const tr = [];
+    if (r.data) tr.push(r.data.buffer);
+    self.postMessage(r, tr);
+  };
+}
+let _worker = null;
+function getWorker() {
+  if (!_worker) {
+    const src = LumenCodec.toString() + '\n(' + workerMain.toString() + ')();';
+    _worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  }
+  return _worker;
+}
+
+/* ── receiver: camera → worker → overlay ──────────────────────────── */
+class Receiver {
+  constructor(stage, cb) {
+    this.stage = stage; this.cb = cb;
+    this.vg = stage.querySelector('.cam.gray'); this.vp = stage.querySelector('.cam.pop'); this.ov = stage.querySelector('.ov');
+    this.octx = this.ov.getContext('2d');
+    this.cap = document.createElement('canvas'); this.cctx = this.cap.getContext('2d', { willReadFrequently: true });
+    this.running = false; this.inflight = false; this.epoch = 0; this.maxSide = 1280; this.facing = 'environment'; this.xray = false;
+    this.loopOv = this.loopOv.bind(this);
+  }
+  async start(facing) {
+    this.stop();
+    if (facing) this.facing = facing;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { const e = new Error(window.isSecureContext ? 'nocam' : 'insecure'); e.name = window.isSecureContext ? 'NotFoundError' : 'InsecureError'; throw e; }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: this.facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
+    this.stream = stream; this.track = stream.getVideoTracks()[0];
+    const st = this.track.getSettings ? this.track.getSettings() : {};
+    this.mirror = st.facingMode ? st.facingMode === 'user' : true;
+    this.stage.classList.toggle('mirrored', this.mirror);
+    for (const v of [this.vg, this.vp]) { v.srcObject = stream; v.muted = true; try { await v.play(); } catch (e) {} }
+    try {
+      const caps = this.track.getCapabilities && this.track.getCapabilities();
+      if (caps && caps.focusMode && caps.focusMode.indexOf('continuous') >= 0) await this.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    } catch (e) {}
+    this.epoch++; this.running = true; this.inflight = false;
+    this.disp = null; this.target = null; this.lastLock = 0; this.lastFound = 0; this.lockAmt = 0; this.pulse = 0; this.msAvg = 0;
+    const w = getWorker();
+    w.postMessage({ t: 'reset' });
+    w.onmessage = (e) => this.onResult(e.data);
+    this.grabLoop();
+    requestAnimationFrame(this.loopOv);
+  }
+  grabLoop() {
+    const v = this.vg, ep = this.epoch;
+    const step = () => {
+      if (!this.running || ep !== this.epoch) return;
+      if (!this.inflight && v.readyState >= 2 && v.videoWidth) this.grab(v);
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step);
+    };
+    step();
+  }
+  grab(v) {
+    const vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(1, this.maxSide / Math.max(vw, vh));
+    const w = Math.round(vw * sc), h = Math.round(vh * sc);
+    if (this.cap.width !== w || this.cap.height !== h) { this.cap.width = w; this.cap.height = h; }
+    this.cctx.drawImage(v, 0, 0, w, h);
+    const img = this.cctx.getImageData(0, 0, w, h);
+    this.inflight = true;
+    getWorker().postMessage({ t: 'frame', id: this.epoch, w, h, buf: img.data.buffer }, [img.data.buffer]);
+  }
+  onResult(r) {
+    if (r.id !== this.epoch) return;
+    this.inflight = false;
+    if (!this.running) return;
+    this.msAvg = this.msAvg ? this.msAvg * 0.9 + r.ms * 0.1 : r.ms;
+    if (this.msAvg > 75 && this.maxSide > 960) { this.maxSide = 960; this.msAvg = 40; }
+    const now = performance.now();
+    this.rw = r.w; this.rh = r.h;
+    if (r.found) { this.lastFound = now; this.pts = r.pts; }
+    if (r.locked) { this.lastLock = now; this.target = r.corners; this.hm = r.hm; this.N = r.N; this.hdr = r.header; this.pk = r.pk; this.pt = r.pt; }
+    if (r.fresh) this.pulse = 1;
+    if (this.cb.result) this.cb.result(r, this);
+    if (r.done && this.cb.done) this.cb.done(r, this);
+  }
+  geo() {
+    const sw = this.stage.clientWidth, sh = this.stage.clientHeight, w = this.rw || this.vg.videoWidth || 16, h = this.rh || this.vg.videoHeight || 9;
+    const s = Math.max(sw / w, sh / h);
+    return { sw, sh, s, ox: (sw - w * s) / 2, oy: (sh - h * s) / 2 };
+  }
+  scr(g, x, y) { const X = g.ox + x * g.s; return [this.mirror ? g.sw - X : X, g.oy + y * g.s]; }
+  reticle(g, now) {
+    const s = Math.min(g.sw, g.sh) * 0.58 * (1 + Math.sin(now / 650) * 0.015), cx = g.sw / 2, cy = g.sh / 2;
+    return [[cx - s / 2, cy - s / 2], [cx + s / 2, cy - s / 2], [cx + s / 2, cy + s / 2], [cx - s / 2, cy + s / 2]];
+  }
+  loopOv(now) {
+    if (!this.running) return;
+    const c = this.ov, g = this.geo(), dpr = Math.min(devicePixelRatio || 1, 2);
+    if (c.width !== Math.round(g.sw * dpr) || c.height !== Math.round(g.sh * dpr)) { c.width = Math.round(g.sw * dpr); c.height = Math.round(g.sh * dpr); }
+    const x = this.octx;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, g.sw, g.sh);
+    const locked = this.target && now - this.lastLock < 500;
+    let tgt;
+    if (locked) {
+      tgt = this.target.map((p) => this.scr(g, p[0], p[1]));
+      const cx = (tgt[0][0] + tgt[1][0] + tgt[2][0] + tgt[3][0]) / 4, cy = (tgt[0][1] + tgt[1][1] + tgt[2][1] + tgt[3][1]) / 4;
+      tgt.sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+      let k = 0, best = Infinity;
+      for (let i = 0; i < 4; i++) if (tgt[i][0] + tgt[i][1] < best) { best = tgt[i][0] + tgt[i][1]; k = i; }
+      tgt = [tgt[k], tgt[(k + 1) & 3], tgt[(k + 2) & 3], tgt[(k + 3) & 3]];
+      this.lockAmt = Math.min(1, this.lockAmt + 0.07);
+    } else {
+      tgt = this.reticle(g, now);
+      this.lockAmt = Math.max(0, this.lockAmt - 0.05);
+    }
+    if (!this.disp) this.disp = tgt.map((p) => p.slice());
+    const f = locked ? 0.32 : 0.12;
+    for (let i = 0; i < 4; i++) { this.disp[i][0] += (tgt[i][0] - this.disp[i][0]) * f; this.disp[i][1] += (tgt[i][1] - this.disp[i][1]) * f; }
+    const d = this.disp, a = this.lockAmt;
+    // colour-pop: only the light itself is in colour
+    this.vp.style.opacity = a.toFixed(3);
+    this.vp.style.clipPath = 'polygon(' + d.map((p) => (this.mirror ? g.sw - p[0] : p[0]).toFixed(1) + 'px ' + p[1].toFixed(1) + 'px').join(',') + ')';
+    // scan line while searching
+    if (a < 1) {
+      const t = (Math.sin(now / 520) + 1) / 2, y = d[0][1] + (d[3][1] - d[0][1]) * t;
+      const gr = x.createLinearGradient(d[0][0], 0, d[1][0], 0);
+      gr.addColorStop(0, 'rgba(236,235,232,0)'); gr.addColorStop(0.5, 'rgba(236,235,232,' + (0.55 * (1 - a)).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(236,235,232,0)');
+      x.fillStyle = gr; x.fillRect(d[0][0], y - 0.75, d[1][0] - d[0][0], 1.5);
+    }
+    // outline + pulse
+    if (a > 0) {
+      x.beginPath(); d.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath();
+      x.strokeStyle = 'rgba(236,235,232,' + (0.4 * a).toFixed(3) + ')'; x.lineWidth = 1; x.stroke();
+      if (this.pulse > 0) {
+        const cx = (d[0][0] + d[2][0]) / 2, cy = (d[0][1] + d[2][1]) / 2, e = 1 + (1 - this.pulse) * 0.07;
+        x.beginPath(); d.forEach((p, i) => { const X = cx + (p[0] - cx) * e, Y = cy + (p[1] - cy) * e; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath();
+        x.strokeStyle = 'rgba(236,235,232,' + (0.6 * this.pulse * a).toFixed(3) + ')'; x.lineWidth = 2; x.stroke();
+        this.pulse = Math.max(0, this.pulse - 0.05);
+      }
+    }
+    // corner brackets, nudged outward so they sit on the dark room, not the white card
+    x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = 2.2; x.strokeStyle = 'rgba(236,235,232,.92)';
+    const mx = (d[0][0] + d[1][0] + d[2][0] + d[3][0]) / 4, my = (d[0][1] + d[1][1] + d[2][1] + d[3][1]) / 4;
+    const bq = d.map((p) => { const dx = p[0] - mx, dy = p[1] - my, l = Math.hypot(dx, dy) || 1, o = 10 * a; return [p[0] + (dx / l) * o, p[1] + (dy / l) * o]; });
+    for (let i = 0; i < 4; i++) {
+      const p = bq[i], q = bq[(i + 1) & 3], o = bq[(i + 3) & 3], k = 0.14;
+      x.beginPath(); x.moveTo(p[0] + (o[0] - p[0]) * k, p[1] + (o[1] - p[1]) * k); x.lineTo(p[0], p[1]); x.lineTo(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k); x.stroke();
+    }
+    // finder candidates (seen but not yet readable)
+    if (this.pts && now - this.lastFound < 350 && a < 0.6) {
+      x.strokeStyle = 'rgba(236,235,232,.75)'; x.lineWidth = 1.2;
+      for (const p of this.pts) { const s = this.scr(g, p[0], p[1]); x.beginPath(); x.arc(s[0], s[1], 9, 0, Math.PI * 2); x.stroke(); }
+    }
+    // x-ray: every sample point the decoder reads
+    if (this.xray && locked && this.hm) {
+      const h = this.hm, N = this.N, step = N > 64 ? 2 : 1;
+      x.fillStyle = 'rgba(236,235,232,.55)';
+      for (let r = 0; r < N; r += step) for (let cc = 0; cc < N; cc += step) {
+        const u = cc + 0.5, v = r + 0.5, w = h[6] * u + h[7] * v + h[8];
+        const s = this.scr(g, (h[0] * u + h[1] * v + h[2]) / w, (h[3] * u + h[4] * v + h[5]) / w);
+        x.fillRect(s[0] - 0.8, s[1] - 0.8, 1.6, 1.6);
+      }
+      x.strokeStyle = 'rgba(255,61,61,.9)'; x.lineWidth = 1.5;
+      for (const [fx, fy] of codec.finderCenters(N)) {
+        const w = h[6] * fx + h[7] * fy + h[8], s = this.scr(g, (h[0] * fx + h[1] * fy + h[2]) / w, (h[3] * fx + h[4] * fy + h[5]) / w);
+        x.beginPath(); x.moveTo(s[0] - 10, s[1]); x.lineTo(s[0] + 10, s[1]); x.moveTo(s[0], s[1] - 10); x.lineTo(s[0], s[1] + 10); x.stroke();
+      }
+    }
+    // tag
+    if (a > 0.3 && this.hdr) {
+      const t = this.N + '×' + this.N + '  ·  ' + this.hdr.bpc + '-bit  ·  ' + (this.pk || 0) + '/' + (this.pt || 0) + ' packets';
+      x.font = '500 12px ' + getComputedStyle(document.body).fontFamily;
+      const tw = x.measureText(t).width, p = d[0], tx = Math.max(8, Math.min(g.sw - tw - 20, p[0])), ty = Math.max(16, p[1] - 14);
+      x.fillStyle = 'rgba(10,10,11,' + (0.7 * a).toFixed(3) + ')'; x.fillRect(tx - 6, ty - 13, tw + 12, 19);
+      x.fillStyle = 'rgba(236,235,232,' + a.toFixed(3) + ')'; x.fillText(t, tx, ty);
+    }
+    requestAnimationFrame(this.loopOv);
+  }
+  freeze() { this.vg.pause(); this.vp.pause(); }
+  stop() {
+    this.running = false; this.epoch++; this.inflight = false;
+    if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+    for (const v of [this.vg, this.vp]) v.srcObject = null;
+    this.vp.style.opacity = 0;
+    this.octx.setTransform(1, 0, 0, 1, 0, 0); this.octx.clearRect(0, 0, this.ov.width, this.ov.height);
+  }
+}
+
+/* ── payload helpers ──────────────────────────────────────────────── */
+async function gzip(bytes, compress) {
+  const s = new Blob([bytes]).stream().pipeThrough(compress ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function preparePayload(raw, name, mime, flags) {
+  flags = flags || 0;
+  let data = raw;
+  if (raw.length > 160 && typeof CompressionStream !== 'undefined') {
+    try { const c = await gzip(raw, true); if (c.length < raw.length * 0.92) { data = c; flags |= 1; } } catch (e) {}
+  }
+  let sha = null;
+  if (window.crypto && crypto.subtle) { try { sha = new Uint8Array(await crypto.subtle.digest('SHA-256', raw)); flags |= 4; } catch (e) {} }
+  return { raw, data, name, mime, meta: { name, mime, size: raw.length, crc: codec.crc32(raw), sha, flags } };
+}
+async function finalize(r, secs) {
+  const m = r.meta;
+  let bytes = r.data, bad = '';
+  if (m.flags & 1) { try { bytes = await gzip(bytes, false); } catch (e) { bad = 'unzip'; } }
+  const crcOk = !bad && bytes.length === m.size && codec.crc32(bytes) === m.crc;
+  let shaOk = null;
+  if (m.flags & 4 && window.crypto && crypto.subtle) {
+    try { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); shaOk = m.sha.every((v, i) => v === h[i]); } catch (e) {}
+  }
+  return { bytes, meta: m, crcOk, shaOk, secs, received: r.received, K: r.K };
+}
+function estimate(len, p, fps) {
+  const sp = codec.spec(p.nIdx, p.bpc, p.par), K = Math.max(1, Math.ceil(len / sp.B)), per = sp.P - 1 / 6;
+  return { sp, K, secs: (3 + K / per) / fps, rate: per * sp.B * fps, max: codec.K_MAX * sp.B };
+}
+
+/* ── router ──────────────────────────────────────────────────────── */
+const V = { home: $('#v-home'), send: $('#v-send'), tx: $('#v-tx'), rx: $('#v-rx'), done: $('#v-done'), mirror: $('#v-mirror') };
+const HASH = { home: '', send: 'send', rx: 'receive', mirror: 'mirror' };
+const hooks = {};
+let cur = 'home', busy = false;
+async function go(name, opt) {
+  opt = opt || {};
+  if (busy || name === cur) return;
+  busy = true;
+  try {
+    if (opt.iris !== false) await Iris.close();
+    try { hooks[cur] && hooks[cur].leave && hooks[cur].leave(name); } catch (e) { console.error(e); }
+    V[cur].classList.remove('on');
+    cur = name;
+    V[name].classList.add('on');
+    V[name].scrollTop = 0;
+    if (name in HASH && location.hash.slice(1) !== HASH[name]) history.replaceState(null, '', HASH[name] ? '#' + HASH[name] : location.pathname + location.search);
+    const p = hooks[name] && hooks[name].enter ? hooks[name].enter(opt) : null;
+    if (opt.iris !== false) await Iris.open();
+    await p;
+  } finally { busy = false; }
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); go(b.dataset.go); } });
+addEventListener('hashchange', () => { const h = location.hash.slice(1); const n = Object.keys(HASH).find((k) => HASH[k] === h); if (n && n !== cur) go(n); });
+
+/* ═════════ HOME ═════════ */
+const Hero = (() => {
+  const cv = new CodeView($('#hero-code'));
+  const lb = $('#lightbox');
+  const msg = 'You just caught this out of thin air. No Wi-Fi, no Bluetooth, no cables: only light.';
+  const bytes = enc.encode(msg);
+  const tx = new Transmitter(cv);
+  let tgx = 0, tgy = 0, rx = 0, ry = 0, on = false, paused = false;
+  addEventListener('pointermove', (e) => { tgx = (e.clientX / innerWidth - 0.5) * 2; tgy = (e.clientY / innerHeight - 0.5) * 2; });
+  function tilt() {
+    if (!on) return;
+    rx += (tgx - rx) * 0.05; ry += (tgy - ry) * 0.05;
+    if (!RM.matches) lb.style.transform = 'rotateX(' + (-ry * 7).toFixed(2) + 'deg) rotateY(' + (rx * 9).toFixed(2) + 'deg)';
+    const r = lb.getBoundingClientRect();
+    BG.setOrigin(r.left + r.width / 2, r.top + r.height / 2);
+    requestAnimationFrame(tilt);
+  }
+  lb.addEventListener('click', () => { paused = !paused; tx.pause(paused); lb.classList.toggle('paused', paused); });
+  return {
+    start() {
+      on = true;
+      if (!tx.running) tx.start({ data: bytes, nIdx: 0, bpc: 2, par: 3, fps: RM.matches ? 2 : 8, meta: { name: 'message.txt', mime: 'text/plain', size: bytes.length, crc: codec.crc32(bytes), flags: 2 } });
+      cv.layout();
+      requestAnimationFrame(tilt);
+    },
+    stop() { on = false; tx.stop(); },
+    layout() { cv.layout(); },
+  };
+})();
+hooks.home = {
+  enter() { BG.resume(); BG.setAmp(1); Hero.start(); },
+  leave() { Hero.stop(); },
+};
+$('#go-send').onclick = () => go('send');
+$('#go-recv').onclick = () => go('rx');
+$('#go-mirror').onclick = () => go('mirror');
+$('#how-link').onclick = (e) => { e.preventDefault(); $('#how').scrollIntoView({ behavior: RM.matches ? 'auto' : 'smooth' }); };
+$('#home-mark').onclick = (e) => { e.preventDefault(); V.home.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+/* specs table + illustrations */
+{
+  $('#specs').innerHTML = codec.PROFILES.map((p) => {
+    const e = estimate(1e5, p, p.fps), light = p.bpc === 1 ? 'Black / white' : p.bpc === 2 ? 'Red / cyan' : 'Full RGB';
+    return '<tr><td>' + p.label + '</td><td>' + e.sp.N + ' × ' + e.sp.N + '</td><td>' + light + ', ' + p.bpc + ' bit</td><td>' + p.fps + ' fps</td><td class="n">' + e.sp.P * e.sp.B + ' B</td><td class="n">' + (e.rate / 1024).toFixed(1) + ' KB/s</td></tr>';
+  }).join('');
+  let s = 7;
+  const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
+  const PAL = ['#0b0b0c', '#ff3d3d', '#2ef2ff', '#ecebe8'];
+  // A: file → blocks → fountain
+  let a = '<g fill="none" stroke="currentColor" stroke-opacity=".7"><path d="M24 30h40l16 16v74H24z"/><path d="M64 30v16h16"/></g>';
+  for (let i = 0; i < 6; i++) a += '<rect x="112" y="' + (27 + i * 16) + '" width="11" height="11" fill="currentColor" opacity=".85"/>';
+  for (let i = 0; i < 8; i++) {
+    const y = 22 + i * 14;
+    for (let j = 0; j < 3; j++) a += '<line x1="123" y1="' + (32 + ((rnd() * 6) | 0) * 16) + '" x2="214" y2="' + (y + 5) + '" stroke="currentColor" stroke-opacity=".16"/>';
+    a += '<rect x="214" y="' + y + '" width="10" height="10" fill="' + PAL[1 + (i % 2)] + '"/>';
+  }
+  a += '<path d="M84 76h18" stroke="currentColor" stroke-opacity=".6"/><path d="M98 72l5 4-5 4" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="238" y="80" fill="currentColor" fill-opacity=".55" font-size="11" font-family="IBM Plex Mono,monospace">∞</text>';
+  $('#ill-a').innerHTML = a;
+  // B: a frame
+  let b = '<rect x="90" y="5" width="140" height="140" fill="#ecebe8" rx="3"/>';
+  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
+    if ((r < 4 || r > 11) && (c < 4 || c > 11)) continue;
+    b += '<rect x="' + (98 + c * 7.75) + '" y="' + (13 + r * 7.75) + '" width="7.8" height="7.8" fill="' + PAL[(rnd() * 4) | 0] + '"/>';
+  }
+  for (const [x, y] of [[111, 26], [209, 26], [209, 124], [111, 124]]) b += '<circle cx="' + x + '" cy="' + y + '" r="12" fill="#0b0b0c"/><circle cx="' + x + '" cy="' + y + '" r="8.4" fill="#ecebe8"/><circle cx="' + x + '" cy="' + y + '" r="5" fill="#0b0b0c"/>';
+  $('#ill-b').innerHTML = b;
+  // C: viewfinder catching a tilted grid
+  let cc = '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M70 30v-14h16M230 30v-14h-16M70 120v14h16M230 120v14h-16"/></g>';
+  const q = [[104, 34], [204, 24], [214, 118], [96, 126]];
+  cc += '<path d="M' + q.map((p) => p.join(' ')).join('L') + 'Z" fill="rgba(236,235,232,.06)" stroke="currentColor" stroke-opacity=".5"/>';
+  for (let r = 0; r <= 8; r++) for (let c = 0; c <= 8; c++) {
+    const u = c / 8, v = r / 8, x = (1 - v) * ((1 - u) * q[0][0] + u * q[1][0]) + v * ((1 - u) * q[3][0] + u * q[2][0]), y = (1 - v) * ((1 - u) * q[0][1] + u * q[1][1]) + v * ((1 - u) * q[3][1] + u * q[2][1]);
+    cc += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.3" fill="' + ((r + c) % 3 ? 'currentColor' : PAL[1 + ((r * c) % 2)]) + '" fill-opacity=".8"/>';
+  }
+  $('#ill-c').innerHTML = cc;
+}
+
+/* ═════════ SEND ═════════ */
+const Send = { payload: null, prof: 1, fps: codec.PROFILES[1].fps, preparing: false };
+const PV = new Transmitter(new CodeView($('#pv-code')));
+let pvKey = '';
+function previewLight() {
+  const P = Send.payload, p = codec.PROFILES[Send.prof];
+  if (!P || cur !== 'send') return;
+  const sp = codec.spec(p.nIdx, p.bpc, p.par);
+  $('#pv-frame').textContent = sp.N + ' × ' + sp.N + ' cells, ' + sp.P + ' packet' + (sp.P > 1 ? 's' : '') + ' of ' + sp.B + '\u00a0B';
+  $('#pv-cap').textContent = 'The light this file becomes in ' + p.label + ', slowed to 3 frames a second.';
+  const key = p.id + ':' + P.data.length + ':' + P.meta.crc;
+  if (key === pvKey && PV.running) return;
+  pvKey = key;
+  PV.start({ data: P.data, meta: P.meta, nIdx: p.nIdx, bpc: p.bpc, par: p.par, fps: RM.matches ? 1 : 3 });
+}
+{
+  const box = $('#profiles');
+  const sw = (bpc) => {
+    const cols = bpc === 1 ? ['#0b0b0c', '#ecebe8'] : bpc === 2 ? ['#0b0b0c', '#ff3d3d', '#2ef2ff', '#ecebe8'] : ['#000', '#00f', '#0f0', '#0ff', '#f00', '#f0f', '#ff0', '#fff'];
+    let h = '';
+    for (let i = 0; i < 16; i++) h += '<i style="background:' + cols[(i * 7 + (i >> 2)) % cols.length] + '"></i>';
+    return '<span class="sw" aria-hidden="true">' + h + '</span>';
+  };
+  box.innerHTML = codec.PROFILES.map((p, i) => '<button class="prof" role="radio" aria-checked="' + (i === Send.prof) + '" data-i="' + i + '">' + sw(p.bpc) + '<span><b>' + p.label + '</b><small>' + p.blurb + '</small></span><span class="spd" id="spd-' + i + '"></span></button>').join('');
+  box.addEventListener('click', (e) => { const b = e.target.closest('.prof'); if (b) pickProfile(+b.dataset.i); });
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const n = (Send.prof + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : 3)) % 4;
+    pickProfile(n); box.children[n].focus();
+  });
+  $$('.prof', box).forEach((b) => (b.querySelector('.sw').style.cssText += ';display:grid'));
+  $$('.sw i', box).forEach((i) => (i.style.display = 'block'));
+}
+function pickProfile(i) {
+  Send.prof = i; Send.fps = codec.PROFILES[i].fps;
+  $$('.prof').forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
+  $('#fps').value = Send.fps; $('#fps-out').textContent = Send.fps;
+  updateEstimate();
+}
+$('#fps').addEventListener('input', (e) => { Send.fps = +e.target.value; $('#fps-out').textContent = Send.fps; updateEstimate(); });
+function updateEstimate() {
+  const len = Send.payload ? Send.payload.data.length : 0;
+  codec.PROFILES.forEach((p, i) => { const e = estimate(len || 1e5, p, i === Send.prof ? Send.fps : p.fps); $('#spd-' + i).textContent = len ? '≈ ' + fmtTime(e.secs) : (e.rate / 1024).toFixed(1) + ' KB/s'; });
+  const el = $('#est');
+  el.classList.remove('warn');
+  if (!Send.payload) { el.textContent = Send.preparing ? 'Reading…' : 'Pick a file or write a message.'; $('#start').disabled = true; return; }
+  const p = codec.PROFILES[Send.prof], e = estimate(len, p, Send.fps);
+  if (len > e.max) {
+    el.classList.add('warn');
+    el.innerHTML = 'Too big for light in this mode. <b>' + fmtBytes(len) + '</b> needs more than ' + codec.K_MAX.toLocaleString() + ' packets; the limit here is about <b>' + fmtBytes(e.max) + '</b>.';
+    $('#start').disabled = true; return;
+  }
+  const zipped = Send.payload.meta.flags & 1 ? ' (squeezed from ' + fmtBytes(Send.payload.raw.length) + ')' : '';
+  el.innerHTML = '<b>' + fmtBytes(len) + '</b>' + zipped + ' becomes <b>' + e.K.toLocaleString() + '</b> packets. Expect about <b>' + fmtRange(e.secs) + '</b>: the low end is a perfectly steady camera at ' + (e.rate / 1024).toFixed(1) + ' KB/s, the high end a shaky hand.';
+  previewLight();
+  if (e.secs > 180) { el.classList.add('warn'); el.innerHTML += ' That is a long time to hold a phone still; try a faster mode or a smaller file.'; }
+  $('#start').disabled = false;
+}
+async function setPayload(raw, name, mime, flags, thumb) {
+  Send.preparing = true; Send.payload = null; updateEstimate();
+  try { Send.payload = await preparePayload(raw, name, mime, flags); } finally { Send.preparing = false; }
+  $('#pick').hidden = true; $('#chosen').hidden = false; $('#filecard').classList.remove('dissolve');
+  const P = Send.payload, bp = $('#big-prev');
+  bp.textContent = '';
+  if (thumb) { const im = new Image(); im.src = thumb; im.alt = ''; bp.appendChild(im); }
+  else if (flags & 2) { const q = document.createElement('q'); const t = new TextDecoder().decode(raw); q.textContent = t.length > 280 ? t.slice(0, 280) + '…' : t; bp.appendChild(q); }
+  bp.hidden = !bp.firstChild;
+  $('#pv-sha').textContent = P.meta.sha ? Array.from(P.meta.sha.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('').replace(/(.{4})(?!$)/g, '$1 ') + ' …' : 'crc32 ' + P.meta.crc.toString(16).padStart(8, '0');
+  $('#pv-wire').textContent = P.meta.flags & 1 ? fmtBytes(P.data.length) + ', gzipped from ' + fmtBytes(raw.length) : fmtBytes(raw.length) + ', already as small as it gets';
+  $('#fc-name').textContent = flags & 2 ? 'A message' : name;
+  $('#fc-sub').textContent = fmtBytes(raw.length) + ' · ' + (flags & 2 ? raw.length + ' bytes of text' : mime || 'file');
+  const ico = $('#fc-ico');
+  ico.textContent = '';
+  if (thumb) { const im = new Image(); im.src = thumb; im.alt = ''; ico.appendChild(im); }
+  else ico.textContent = flags & 2 ? 'txt' : (name.split('.').pop() || 'file').slice(0, 5);
+  updateEstimate();
+}
+$('#file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) takeFile(f); e.target.value = ''; });
+async function takeFile(f) {
+  if (f.size > 32 * 1048576) { $('#est').textContent = 'That file is ' + fmtBytes(f.size) + '. Light is slow; keep it under a few MB.'; return; }
+  const raw = new Uint8Array(await f.arrayBuffer());
+  const thumb = /^image\//.test(f.type) ? URL.createObjectURL(f) : null;
+  await setPayload(raw, f.name || 'file', f.type || 'application/octet-stream', 0, thumb);
+}
+{
+  const d = $('#drop');
+  ['dragenter', 'dragover'].forEach((t) => d.addEventListener(t, (e) => { e.preventDefault(); d.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => d.addEventListener(t, () => d.classList.remove('over')));
+  d.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) takeFile(f); });
+  V.send.addEventListener('paste', (e) => { const f = e.clipboardData && e.clipboardData.files[0]; if (f) { e.preventDefault(); takeFile(f); } });
+  const m = $('#msg');
+  m.addEventListener('input', () => { $('#msg-n').textContent = m.value.length + ' / 4000'; $('#use-msg').disabled = !m.value.trim(); });
+  $('#use-msg').onclick = () => setPayload(enc.encode(m.value), 'message.txt', 'text/plain', 2);
+  $('#fc-change').onclick = () => { Send.payload = null; PV.stop(); $('#pick').hidden = false; $('#chosen').hidden = true; updateEstimate(); };
+}
+$('#start').onclick = async () => {
+  if (!Send.payload || busy) return;
+  PV.stop();
+  const card = $('#filecard'), r = card.getBoundingClientRect();
+  FX.spawn({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, tx: innerWidth / 2, ty: innerHeight / 2, tw: Math.min(innerWidth, innerHeight) * 0.6, th: Math.min(innerWidth, innerHeight) * 0.6, n: 520, life: 1150, stagger: 380, size: 1.7, bend: 0.9 });
+  card.classList.add('dissolve');
+  await sleep(RM.matches ? 0 : 620);
+  go('tx', { iris: false });
+};
+hooks.send = {
+  enter() { BG.resume(); BG.setAmp(0.45); BG.setOrigin(innerWidth / 2, -innerHeight * 0.1); updateEstimate(); },
+  leave() { PV.stop(); },
+};
+
+/* ═════════ TRANSMIT ═════════ */
+const TX = { view: new CodeView($('#tx-code')), tx: null };
+TX.tx = new Transmitter(TX.view, (t, now) => {
+  const e = t.enc, K = e.K;
+  $('#tx-frame').textContent = t.sent.toLocaleString();
+  $('#tx-pkt').textContent = e.nextId.toLocaleString();
+  $('#tx-cov').style.width = Math.min(100, (e.nextId / K) * 100) + '%';
+  $('#tx-time').textContent = clock((now - t.t0 - t.pausedFor) / 1000);
+});
+hooks.tx = {
+  enter() {
+    BG.resume(); BG.setAmp(0.55);
+    requestAnimationFrame(() => { const r = $('#tx-box').getBoundingClientRect(); BG.setOrigin(r.left + r.width / 2, r.top + r.height / 2); });
+    const P = Send.payload, p = codec.PROFILES[Send.prof];
+    $('#tx-name').textContent = P.meta.flags & 2 ? 'A message' : P.name;
+    $('#tx-sub').textContent = fmtBytes(P.raw.length) + (P.meta.flags & 1 ? ' · sent as ' + fmtBytes(P.data.length) : '');
+    $('#tx-mode').textContent = p.label;
+    TX.tx.start({ data: P.data, meta: P.meta, nIdx: p.nIdx, bpc: p.bpc, par: p.par, fps: Send.fps });
+    $('#tx-k').textContent = TX.tx.enc.K.toLocaleString();
+    $('#tx-fps').textContent = Send.fps + ' fps';
+    $('#tx-pause').textContent = 'Pause';
+    const box = $('#tx-box');
+    box.classList.remove('boot'); void box.offsetWidth; box.classList.add('boot');
+    requestAnimationFrame(() => TX.view.layout());
+    Wake.on();
+    addEventListener('keydown', txKeys);
+  },
+  leave() {
+    TX.tx.stop(); Wake.off(); removeEventListener('keydown', txKeys);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  },
+};
+function txFps(d) { Send.fps = Math.max(2, Math.min(30, Send.fps + d)); TX.tx.fps = Send.fps; $('#tx-fps').textContent = Send.fps + ' fps'; }
+function txKeys(e) {
+  if (e.target.closest && e.target.closest('button,input,textarea,a') && e.key !== 'Escape') return;
+  if (e.key === ' ') { e.preventDefault(); $('#tx-pause').click(); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowRight') txFps(1);
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') txFps(-1);
+  else if (e.key === 'f' || e.key === 'F') $('#tx-full').click();
+  else if (e.key === 'Escape' && !document.fullscreenElement) go('send');
+}
+$('#tx-stop').onclick = () => go('send');
+$('#tx-pause').onclick = () => { const p = !TX.tx.paused; TX.tx.pause(p); $('#tx-pause').textContent = p ? 'Resume' : 'Pause'; };
+$('#tx-slow').onclick = () => txFps(-1);
+$('#tx-fast').onclick = () => txFps(1);
+$('#tx-full').onclick = () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+};
+if (!document.documentElement.requestFullscreen) $('#tx-full').hidden = true;
+
+/* ═════════ RECEIVE ═════════ */
+const RX = { rcv: null, st: '', strong: 0, tiles: null, pct: 0, shown: 0, rateB: 0, rateS: 0, lastT: 0, t0: 0, meta: null, done: false };
+const STATES = { search: 0, found: 1, lock: 2, recv: 3, meta: 3, foreign: 2, big: 2 };
+function rxStatus(st, r) {
+  const now = performance.now();
+  if (RX.st && STATES[st] < STATES[RX.st] && now - RX.strong < 900) return;
+  if (STATES[st] >= 2) RX.strong = now;
+  const name = r && r.meta ? (r.meta.flags & 2 ? 'a message' : r.meta.name) : '';
+  const text = { search: 'Looking for light', found: 'Light found. Hold steady', lock: 'Locked on', recv: name ? 'Receiving ' + name : 'Receiving', meta: 'Rebuilt. Waiting for its name', foreign: 'A new transmission. Switching', big: 'Too large for this receiver' }[st];
+  RX.st = st;
+  scramble($('#rx-status'), text);
+}
+function drawTiles(tiles) {
+  const c = $('#rx-tiles'), dpr = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h) return [];
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const x = c.getContext('2d');
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+  const K = tiles.length, cols = Math.max(1, Math.ceil(Math.sqrt((K * w) / h))), rows = Math.ceil(K / cols);
+  const s = Math.min(w / cols, h / rows), gap = s > 4 ? 1 : 0, ox = (w - cols * s) / 2, oy = (h - rows * s) / 2;
+  const prev = RX.tiles, lit = [];
+  for (let i = 0; i < K; i++) {
+    const v = tiles[i];
+    x.fillStyle = v === 2 ? '#ecebe8' : v === 1 ? '#77767c' : '#26262a';
+    const X = ox + (i % cols) * s, Y = oy + ((i / cols) | 0) * s;
+    x.fillRect(X, Y, s - gap, s - gap);
+    if (prev && prev.length === K && v && prev[i] !== v && lit.length < 24) lit.push([X + s / 2, Y + s / 2]);
+  }
+  RX.tiles = tiles;
+  const r = c.getBoundingClientRect();
+  return lit.map((p) => [r.left + p[0], r.top + p[1]]);
+}
+function rxReset() {
+  Object.assign(RX, { st: '', strong: 0, tiles: null, pct: 0, shown: 0, rateB: 0, rateS: 0, lastT: performance.now(), t0: 0, meta: null, done: false, acc: 0, accS: 0 });
+  $('#rx-pct').textContent = '0'; $('#rx-name').textContent = 'Waiting for light'; $('#rx-sub').textContent = 'Point the camera at a Lumen screen';
+  $('#rx-speed').textContent = '—'; $('#rx-pk').textContent = '—'; $('#rx-eta').textContent = '—';
+  const c = $('#rx-tiles'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  $('#rx-err').hidden = true;
+}
+function rxResult(r) {
+  if (RX.done) return;
+  if (r.error) { console.warn(r.error); return; }
+  const st = r.tooBig ? 'big' : r.foreign ? 'foreign' : r.locked && r.K ? (r.rank >= r.K && !r.meta ? 'meta' : 'recv') : r.locked ? 'lock' : r.found ? 'found' : 'search';
+  rxStatus(st, r);
+  if (!r.K) return;
+  if (r.newSession) { RX.tiles = null; RX.t0 = performance.now(); RX.acc = 0; RX.accS = 0; RX.rateB = 0; RX.rateS = 0; }
+  if (!RX.t0) RX.t0 = performance.now();
+  RX.pct = (r.rank / r.K) * 100;
+  if (r.meta && r.meta !== RX.meta) {
+    RX.meta = r.meta;
+    $('#rx-name').textContent = (r.meta.flags & 2 ? 'A message' : r.meta.name) + ' · ' + fmtBytes(r.meta.size);
+  } else if (!r.meta) $('#rx-name').textContent = 'Incoming · name arrives shortly';
+  $('#rx-sub').textContent = r.spec.N + '×' + r.spec.N + ' grid · ' + (r.spec.bpc === 1 ? 'black & white' : r.spec.bpc === 2 ? 'red/cyan' : 'RGB') + ' · ' + r.K.toLocaleString() + ' packets needed';
+  $('#rx-pk').textContent = r.rank.toLocaleString() + ' / ' + r.K.toLocaleString();
+  // throughput (useful packets per second, smoothed)
+  const now = performance.now();
+  RX.acc += r.fresh || 0;
+  if (now - RX.lastT > 600) {
+    const dt = (now - RX.lastT) / 1000, sps = RX.acc / dt;
+    RX.rateS = RX.rateS ? RX.rateS * 0.6 + sps * 0.4 : sps; RX.acc = 0; RX.lastT = now;
+    $('#rx-speed').textContent = ((RX.rateS * r.spec.B) / 1024).toFixed(1) + ' KB/s';
+    $('#rx-eta').textContent = RX.rateS > 0.2 ? fmtTime((r.K - r.rank) / RX.rateS) : '—';
+  }
+  if (r.tiles) {
+    const lit = drawTiles(r.tiles), q = RX.rcv && RX.rcv.disp;
+    if (q && lit.length) {
+      const cx = (q[0][0] + q[2][0]) / 2, cy = (q[0][1] + q[2][1]) / 2, sz = Math.abs(q[2][0] - q[0][0]) * 0.6;
+      for (const [tx, ty] of lit) FX.spawn({ x: cx, y: cy, w: sz, h: sz, tx, ty, n: 3, life: 700, stagger: 120, size: 1.6, bend: 0.5 });
+    }
+  }
+}
+function rxCount() {
+  if (cur !== 'rx' && cur !== 'mirror') return;
+  RX.shown += (RX.pct - RX.shown) * 0.12;
+  const v = Math.min(100, Math.floor(RX.shown + 0.02));
+  $('#rx-pct').textContent = v; $('#mi-pct').textContent = v + '%'; $('#mi-bar').style.width = RX.shown + '%';
+  requestAnimationFrame(rxCount);
+}
+async function rxDone(r, rcv, back) {
+  if (RX.done) return;
+  RX.done = true;
+  rcv.freeze();
+  if (r.tiles) drawTiles(r.tiles.fill(2));
+  RX.pct = 100;
+  scramble(cur === 'mirror' ? $('#mi-status') : $('#rx-status'), 'Rebuilt. Verifying');
+  const q = rcv.disp;
+  if (q) {
+    const cx = (q[0][0] + q[2][0]) / 2, cy = (q[0][1] + q[2][1]) / 2, sz = Math.abs(q[2][0] - q[0][0]);
+    FX.spawn({ x: cx, y: cy, w: sz, h: sz, tx: innerWidth / 2, ty: innerHeight * 0.42, tw: 40, th: 40, n: 420, life: 1000, stagger: 250, size: 1.8, bend: 1.2 });
+  }
+  const out = await finalize(r, (performance.now() - (RX.t0 || performance.now())) / 1000);
+  await sleep(RM.matches ? 0 : 900);
+  const fl = $('#flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+  await sleep(RM.matches ? 0 : 110);
+  rcv.stop();
+  if (cur !== back) return;
+  go('done', { iris: false, result: out, back });
+}
+function camError(e) {
+  const n = (e && e.name) || '';
+  if (n === 'InsecureError') return ['Camera needs a secure page', 'Browsers only open the camera on https:// pages or localhost. Open Lumen from its deployed https link.'];
+  if (n === 'NotAllowedError' || n === 'SecurityError') return ['Camera blocked', 'The camera permission was refused, or this page is embedded somewhere that does not allow cameras. Allow camera access in your browser, or open Lumen in its own tab.'];
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return ['No camera found', 'This device does not seem to have a camera Lumen can use. Try receiving on a phone.'];
+  if (n === 'NotReadableError') return ['Camera is busy', 'Another app is using the camera. Close it and try again.'];
+  return ['Camera unavailable', String((e && e.message) || e)];
+}
+hooks.rx = {
+  async enter() {
+    BG.pause();
+    rxReset();
+    rxStatus('search');
+    scramble($('#rx-status'), 'Waking the camera');
+    RX.rcv = RX.rcv || new Receiver($('#rx-stage'), { result: rxResult, done: (r, rcv) => rxDone(r, rcv, 'rx') });
+    RX.rcv.xray = $('#rx-xray').getAttribute('aria-pressed') === 'true';
+    requestAnimationFrame(rxCount);
+    try {
+      await RX.rcv.start();
+      RX.st = ''; rxStatus('search');
+      Wake.on();
+      try { const ds = await navigator.mediaDevices.enumerateDevices(); $('#rx-flip').hidden = ds.filter((d) => d.kind === 'videoinput').length < 2; } catch (e) {}
+    } catch (e) {
+      const [t, m] = camError(e);
+      $('#rx-err-t').textContent = t; $('#rx-err-m').textContent = m; $('#rx-err').hidden = false;
+      scramble($('#rx-status'), 'No camera');
+    }
+  },
+  leave() { if (RX.rcv) RX.rcv.stop(); Wake.off(); },
+};
+$('#rx-retry').onclick = () => { $('#rx-err').hidden = true; hooks.rx.enter(); };
+$('#rx-xray').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.classList.toggle('on', on); if (RX.rcv) RX.rcv.xray = on; };
+$('#rx-flip').onclick = async () => {
+  if (!RX.rcv) return;
+  const next = RX.rcv.facing === 'environment' ? 'user' : 'environment';
+  try { await RX.rcv.start(next); } catch (e) { const [t, m] = camError(e); $('#rx-err-t').textContent = t; $('#rx-err-m').textContent = m; $('#rx-err').hidden = false; }
+};
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && (cur === 'rx' || cur === 'mirror')) go('home'); });
+
+/* ═════════ DONE ═════════ */
+let doneURL = null;
+hooks.done = {
+  enter(opt) {
+    BG.resume(); BG.setAmp(0.85); BG.setOrigin(innerWidth / 2, innerHeight * 0.4);
+    const o = opt.result;
+    window.__lumenLast = o;
+    const m = o.meta, isMsg = !!(m.flags & 2), isText = isMsg || /^text\/|json|xml|javascript|csv/.test(m.mime);
+    Send.lastBack = opt.back || 'rx';
+    const blob = new Blob([o.bytes], { type: m.mime || 'application/octet-stream' });
+    if (doneURL) URL.revokeObjectURL(doneURL);
+    doneURL = URL.createObjectURL(blob);
+    const prev = $('#d-prev');
+    prev.textContent = '';
+    let text = null;
+    if (isText && o.bytes.length < 262144) text = new TextDecoder().decode(o.bytes);
+    if (/^image\//.test(m.mime)) { const im = new Image(); im.src = doneURL; im.alt = m.name; prev.appendChild(im); }
+    else if (text !== null && isMsg && text.length <= 600) { const q = document.createElement('blockquote'); q.textContent = text; prev.appendChild(q); }
+    else if (text !== null) { const p = document.createElement('pre'); p.textContent = text.length > 8000 ? text.slice(0, 8000) + '\n…' : text; prev.appendChild(p); }
+    else { const g = document.createElement('div'); g.className = 'glyph'; g.textContent = '.' + ((m.name.split('.').pop() || 'bin').slice(0, 5)); prev.appendChild(g); }
+    $('#d-name').textContent = isMsg ? 'A message' : m.name;
+    const speed = o.secs > 0 ? ' · ' + fmtBytes(Math.round(m.size / o.secs)) + '/s' : '';
+    $('#d-meta').textContent = fmtBytes(m.size) + ' · ' + (m.mime || 'file') + ' · ' + fmtTime(o.secs) + speed;
+    const v = $('#d-verify');
+    v.className = 'verify ' + (o.crcOk && o.shaOk !== false ? 'ok' : 'bad');
+    v.textContent = o.shaOk ? '✓ SHA-256 verified, identical byte for byte' : o.crcOk && o.shaOk !== false ? '✓ CRC-32 verified, identical byte for byte' : 'Checksum mismatch. Something got corrupted; receive it again.';
+    const dl = $('#d-dl'); dl.href = doneURL; dl.download = m.name || 'lumen-file';
+    $('#d-copy').hidden = text === null;
+    $('#d-copy').onclick = async () => { try { await navigator.clipboard.writeText(text); $('#d-copy').textContent = 'Copied'; setTimeout(() => ($('#d-copy').textContent = 'Copy text'), 1600); } catch (e) {} };
+    const file = new File([blob], m.name || 'lumen-file', { type: m.mime || 'application/octet-stream' });
+    $('#d-share').hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
+    $('#d-share').onclick = () => navigator.share({ files: [file], title: m.name }).catch(() => {});
+    const d = $('#done'); d.classList.remove('mat'); void d.offsetWidth; d.classList.add('mat');
+  },
+};
+$('#d-again').onclick = () => go(Send.lastBack === 'mirror' ? 'mirror' : 'rx');
+
+/* ═════════ MIRROR ═════════ */
+const MI = { view: new CodeView($('#mi-code')), tx: null, rcv: null };
+MI.tx = new Transmitter(MI.view);
+async function postcard() {
+  const c = document.createElement('canvas'); c.width = 520; c.height = 300;
+  const x = c.getContext('2d');
+  x.fillStyle = '#121214'; x.fillRect(0, 0, 520, 300);
+  const g = x.createRadialGradient(260, 110, 4, 260, 110, 320); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 520, 300);
+  for (let i = 0; i < 40; i++) { x.strokeStyle = 'rgba(255,255,255,' + (0.02 + Math.random() * 0.05) + ')'; x.beginPath(); x.moveTo(260, 110); const a = Math.random() * Math.PI * 2; x.lineTo(260 + Math.cos(a) * 600, 110 + Math.sin(a) * 600); x.stroke(); }
+  x.textAlign = 'center'; x.fillStyle = '#ecebe8';
+  x.font = 'italic 400 72px "Playfair Display", Georgia, serif'; x.fillText('Lumen', 260, 140);
+  x.font = '400 15px "IBM Plex Mono", monospace'; x.fillStyle = '#a9a8ad';
+  x.fillText('This picture just bounced off your mirror.', 260, 196);
+  x.fillStyle = '#6e6d73'; x.fillText(new Date().toLocaleString(), 260, 222);
+  x.fillStyle = '#ff3d3d'; x.fillRect(200, 250, 60, 3); x.fillStyle = '#2ef2ff'; x.fillRect(260, 250, 60, 3);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.7));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+hooks.mirror = {
+  async enter() {
+    BG.pause();
+    rxReset();
+    $('#mi-err').hidden = true;
+    scramble($('#mi-status'), 'Hold this screen up to a mirror');
+    try { await document.fonts.ready; } catch (e) {}
+    const raw = await postcard(), P = await preparePayload(raw, 'mirror-postcard.jpg', 'image/jpeg', 0);
+    MI.tx.start({ data: P.data, meta: P.meta, nIdx: 0, bpc: 2, par: 3, fps: 8 });
+    requestAnimationFrame(() => MI.view.layout());
+    MI.rcv = MI.rcv || new Receiver($('#mi-stage'), {
+      result: (r) => {
+        if (RX.done) return;
+        if (r.K) { RX.pct = (r.rank / r.K) * 100; if (!RX.t0) RX.t0 = performance.now(); }
+        const st = r.locked && r.K ? 'Catching your reflection' : r.found ? 'Light found. Hold steady' : 'Looking for its reflection';
+        scramble($('#mi-status'), st);
+      },
+      done: (r, rcv) => { MI.tx.stop(); rxDone(r, rcv, 'mirror'); },
+    });
+    requestAnimationFrame(rxCount);
+    try { await MI.rcv.start('user'); Wake.on(); }
+    catch (e) { const [t, m] = camError(e); $('#mi-err-m').textContent = t + '. ' + m; $('#mi-err').hidden = false; }
+  },
+  leave() { MI.tx.stop(); if (MI.rcv) MI.rcv.stop(); Wake.off(); },
+};
+
+/* ── resize ───────────────────────────────────────────────────────── */
+let rz = 0;
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { Hero.layout(); if (cur === 'tx') { TX.view.layout(); const r = $('#tx-box').getBoundingClientRect(); BG.setOrigin(r.left + r.width / 2, r.top + r.height / 2); } if (cur === 'mirror') MI.view.layout(); if (RX.tiles && cur === 'rx') drawTiles(RX.tiles); }, 120); });
+document.addEventListener('fullscreenchange', () => setTimeout(() => { if (cur === 'tx') TX.view.layout(); }, 60));
+
+/* ── boot ─────────────────────────────────────────────────────────── */
+hooks.home.enter();
+if (document.fonts) document.fonts.ready.then(() => Hero.layout());
+{
+  const h = location.hash.slice(1), n = Object.keys(HASH).find((k) => HASH[k] === h && k !== 'home');
+  if (n) go(n, { iris: false });
+}
+window.__lumen = { codec, go, get view() { return cur; }, Send, RX };
+}
+</script>
+</body>
+</html>

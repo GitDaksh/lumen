@@ -1,0 +1,15 @@
+{
+  "name": "lumen",
+  "version": "1.0.0",
+  "description": "Send files between two devices using nothing but light: a screen strobes coded frames, a camera rebuilds the file.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve -l 5173 .",
+    "test": "node --test test/codec.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["optical", "camera", "file-transfer", "reed-solomon", "fountain-code", "webcam", "computer-vision"]
+}
